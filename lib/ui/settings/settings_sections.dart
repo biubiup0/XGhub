@@ -34,7 +34,7 @@ enum SettingsGroup {
   bindings('控制', Icons.keyboard_outlined),
   privacy('隐私', Icons.shield_outlined),
   download('下载', Icons.download_rounded),
-  users('用户', Icons.manage_accounts_outlined),
+  users('用户', Icons.manage_accounts_outlined);
 
   const SettingsGroup(this._label, this.icon);
   final String _label;
