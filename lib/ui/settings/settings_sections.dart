@@ -1,13 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../app_build.dart';
 import '../../app_device.dart';
 import '../../app_language.dart';
-import '../../app_update.dart';
 import '../../core_bridge.dart';
 import '../../download_preferences.dart';
 import '../../local_store.dart';
@@ -24,17 +20,12 @@ import '../player/playback_speed_slider.dart';
 import '../update_prompt.dart';
 import '../users/users_view.dart';
 import '../widgets/focus_ring.dart';
-import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
 import 'appearance_settings.dart';
-import 'backup_actions.dart';
 import 'boss_key_tile.dart';
-import 'data_card.dart';
-import 'diary_view.dart';
 import 'settings_rows.dart';
 import 'player_bindings_settings.dart';
 import 'storage_view.dart';
-import 'webdav_card.dart';
 
 enum SettingsGroup {
   appearance('外观', Icons.palette_outlined),
@@ -43,10 +34,7 @@ enum SettingsGroup {
   bindings('控制', Icons.keyboard_outlined),
   privacy('隐私', Icons.shield_outlined),
   download('下载', Icons.download_rounded),
-  network('网络', Icons.language_rounded),
-  data('数据', Icons.storage_rounded),
   users('用户', Icons.manage_accounts_outlined),
-  about('关于', Icons.info_outline_rounded);
 
   const SettingsGroup(this._label, this.icon);
   final String _label;
@@ -63,15 +51,6 @@ typedef OpenSubpage = void Function(String title, WidgetBuilder body);
 
 String get adminOnly => tr('需要管理员');
 String get _noDownload => tr('当前用户没有下载权限');
-Map<String, String> get _proxyModes => {
-  'auto': tr('自动'),
-  'direct': tr('直连'),
-  'manual': tr('手动代理'),
-};
-Map<String, String> get _sourceProxyModes => {
-  'follow': tr('跟随全局'),
-  ..._proxyModes,
-};
 const _counts = {1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6'};
 Map<AndroidPlayerEngine, String> get _androidEngines => {
   AndroidPlayerEngine.exoplayer: tr('ExoPlayer（默认）'),
@@ -94,20 +73,6 @@ Map<TelevisionDecoder, String> get _androidDecoders => {
   ..._decoders,
   TelevisionDecoder.hardwareDirect: tr('硬解（直通）'),
 };
-List<List<(String, String)>> get _links => [
-  [
-    (tr('GitHub · 重建版'), const String.fromEnvironment('PROJECT_URL')),
-    (tr('GitHub · 原作者'), 'https://github.com/fish2018'),
-  ],
-  [
-    (tr('Telegram · 交流群组'), const String.fromEnvironment('TELEGRAM_GROUP_URL')),
-    (
-      tr('Telegram · 更新频道'),
-      const String.fromEnvironment('TELEGRAM_CHANNEL_URL'),
-    ),
-  ],
-  [(tr('感谢赞助 · mnyyds'), 'https://github.com/mnyyds')],
-];
 
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
@@ -139,10 +104,7 @@ class SettingsSection extends StatelessWidget {
               SettingsGroup.bindings => [PlayerBindingsSettings(store: store)],
               SettingsGroup.privacy => _privacy(context),
               SettingsGroup.download => _download(context),
-              SettingsGroup.network => _network(context),
-              SettingsGroup.data => _data(),
               SettingsGroup.users => [UsersView(store: store, open: open)],
-              SettingsGroup.about => _about(context),
               SettingsGroup.appearance => const [],
             },
           ),
@@ -701,288 +663,12 @@ class SettingsSection extends StatelessWidget {
         await store.setAutoExport(value);
       });
 
-  List<Widget> _data() => [
-    WebDavCard(store: store),
-    _BackupCard(store: store),
-    DataCard(store: store),
-  ];
 
-  List<Widget> _network(BuildContext context) {
-    final admin = store.profile.admin;
-    final settings = editor.settings;
-    final editable = settings != null && !editor.saving;
-    final mode = settings?.proxyMode;
-    return [
-      if (settings != null && settings.warning.isNotEmpty)
-        _Note(settings.warning),
-      SettingsCard(
-        children: [
-          ?_editorError(),
-          ValueTile<String>(
-            title: tr('连接方式'),
-            subtitle: !admin
-                ? adminOnly
-                : switch (mode) {
-                    'auto' when settings!.systemProxyStatus.isNotEmpty =>
-                      settings.systemProxyStatus,
-                    'auto' => tr('跟随系统代理，未配置时直连'),
-                    _ => null,
-                  },
-            options: _proxyModes,
-            value: mode,
-            onChanged: editable
-                ? (value) => value == 'manual'
-                      ? _editProxy(context, settings)
-                      : _saveResource(
-                          context,
-                          settings.copyWith(proxyMode: value),
-                        )
-                : null,
-          ),
-          if (mode == 'manual')
-            SettingsTile(
-              title: tr('代理地址'),
-              subtitle: tr('支持 HTTP / HTTPS / SOCKS5，仅存本机'),
-              value: settings!.proxyUrl.isEmpty ? tr('未设置') : tr('已设置'),
-              enabled: editable,
-              onTap: () => _editProxy(context, settings),
-            ),
-          ValueTile<int>(
-            title: tr('目录并发数'),
-            subtitle: admin ? tr('同时请求站源目录与更新的连接数') : adminOnly,
-            options: _counts,
-            value: settings?.catalogConcurrency,
-            onChanged: editable
-                ? (value) => _saveResource(
-                    context,
-                    settings.copyWith(catalogConcurrency: value),
-                  )
-                : null,
-          ),
-        ],
-      ),
-      if (settings != null) ..._sourceProxies(context, settings, editable),
-    ];
-  }
 
-  List<Widget> _sourceProxies(
-    BuildContext context,
-    ResourceSettings settings,
-    bool editable,
-  ) {
-    final groups = <String, String>{
-      for (final site in SourceSite.allValues) site.groupId: site.groupName,
-    };
-    if (groups.isEmpty) return const [];
-    return [
-      _Note(tr('可为单个站源指定独立连接方式')),
-      SettingsCard(
-        children: [
-          for (final MapEntry(key: group, value: name) in groups.entries) ...[
-            ValueTile<String>(
-              title: name,
-              options: _sourceProxyModes,
-              value: settings.sourceProxies[group]?.mode ?? 'follow',
-              onChanged: editable
-                  ? (value) => switch (value) {
-                      'manual' => _editSourceProxy(context, settings, group),
-                      'follow' => _saveResource(
-                        context,
-                        settings.withSourceProxy(group, null),
-                      ),
-                      _ => _saveResource(
-                        context,
-                        settings.withSourceProxy(group, SourceProxy(value)),
-                      ),
-                    }
-                  : null,
-            ),
-            if (settings.sourceProxies[group]?.mode == 'manual')
-              SettingsTile(
-                title: tr('{0} · 代理地址', [name]),
-                value: tr('已设置'),
-                enabled: editable,
-                onTap: () => _editSourceProxy(context, settings, group),
-              ),
-          ],
-        ],
-      ),
-    ];
-  }
 
-  Future<void> _editSourceProxy(
-    BuildContext context,
-    ResourceSettings settings,
-    String group,
-  ) async {
-    final address = await showDialog<String>(
-      context: context,
-      builder: (_) =>
-          _ProxyDialog(initial: settings.sourceProxies[group]?.url ?? ''),
-    );
-    if (address == null || !context.mounted) return;
-    await _saveResource(
-      context,
-      settings.withSourceProxy(group, SourceProxy('manual', address)),
-    );
-  }
 
-  Future<void> _editProxy(
-    BuildContext context,
-    ResourceSettings settings,
-  ) async {
-    final address = await showDialog<String>(
-      context: context,
-      builder: (_) => _ProxyDialog(initial: settings.proxyUrl),
-    );
-    if (address == null || !context.mounted) return;
-    await _saveResource(
-      context,
-      settings.copyWith(proxyMode: 'manual', proxyUrl: address),
-    );
-  }
 
-  List<Widget> _about(BuildContext context) {
-    final version = formatDisplayVersion(AppScope.of(context).version);
-    return [
-      SettingsCard(
-        children: [
-          SettingsTile(
-            title: appName,
-            value: version.isEmpty ? tr('版本未知') : tr('版本 {0}', [version]),
-          ),
-          const _UpdateCheckTile(),
-          SwitchTile(
-            title: tr('启动时检查更新'),
-            value: store.checkUpdates,
-            onChanged: (value) =>
-                saveSetting(context, () => store.setCheckUpdates(value)),
-          ),
-          SwitchTile(
-            title: tr('匿名使用统计'),
-            subtitle: tr('仅上报匿名编号、版本与平台'),
-            value: store.shareUsage,
-            onChanged: (value) =>
-                saveSetting(context, () => store.setShareUsage(value)),
-          ),
-        ],
-      ),
-      SettingsCard(
-        children: [
-          SettingsTile(
-            title: tr('播放调试日记'),
-            subtitle: tr('查看并复制运行与播放日志'),
-            onTap: () => open(tr('播放调试日记'), (_) => const DiaryView()),
-          ),
-        ],
-      ),
-      for (final links in _links)
-        if (links.any((link) => link.$2.isNotEmpty))
-          SettingsCard(
-            children: [
-              for (final (title, url) in links)
-                if (url.isNotEmpty)
-                  SettingsTile(
-                    title: title,
-                    subtitle: url.replaceFirst('https://', ''),
-                    onTap: () => _openLink(context, url),
-                  ),
-            ],
-          ),
-    ];
-  }
 
-  Future<void> _openLink(BuildContext context, String url) async {
-    final opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    ).catchError((_) => false);
-    if (opened) return;
-    await Clipboard.setData(ClipboardData(text: url));
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(tr('无法打开浏览器，链接已复制'))));
-    }
-  }
-}
-
-class _UpdateCheckTile extends StatefulWidget {
-  const _UpdateCheckTile();
-
-  @override
-  State<_UpdateCheckTile> createState() => _UpdateCheckTileState();
-}
-
-class _UpdateCheckTileState extends State<_UpdateCheckTile> {
-  var _busy = false;
-
-  Future<void> _check() async {
-    setState(() => _busy = true);
-    try {
-      await checkUpdateManually(context);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SettingsTile(
-    title: tr('检查更新'),
-    value: _busy ? tr('检查中') : null,
-    enabled: !_busy,
-    onTap: _check,
-  );
-}
-
-class _BackupCard extends StatefulWidget {
-  const _BackupCard({required this.store});
-  final LocalStore store;
-
-  @override
-  State<_BackupCard> createState() => _BackupCardState();
-}
-
-class _BackupCardState extends State<_BackupCard> {
-  var _busy = false;
-
-  Future<void> _run(Future<String?> Function() task) async {
-    setState(() => _busy = true);
-    String? message;
-    try {
-      message = await task();
-    } catch (failure) {
-      message = '$failure';
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (message != null && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final admin = widget.store.profile.admin;
-    return SettingsCard(
-      children: [
-        SettingsTile(
-          title: tr('导出备份'),
-          subtitle: admin ? tr('导出用户、记录、设置与模块清单') : adminOnly,
-          enabled: admin && !_busy,
-          onTap: () => _run(() => exportBackupFile(context, widget.store)),
-        ),
-        SettingsTile(
-          title: tr('恢复备份'),
-          subtitle: admin ? tr('覆盖本地记录与设置，保留视频') : adminOnly,
-          enabled: admin && !_busy,
-          onTap: () => _run(() => restoreBackupFile(context, widget.store)),
-        ),
-      ],
-    );
-  }
 }
 
 class _RenderingTile extends StatefulWidget {
@@ -1058,59 +744,5 @@ class _Note extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     ),
-  );
-}
-
-class _ProxyDialog extends StatefulWidget {
-  const _ProxyDialog({required this.initial});
-  final String initial;
-
-  @override
-  State<_ProxyDialog> createState() => _ProxyDialogState();
-}
-
-class _ProxyDialogState extends State<_ProxyDialog> {
-  late final _address = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _address.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final address = _address.text.trim();
-    if (address.isNotEmpty) Navigator.pop(context, address);
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(tr('代理地址')),
-    content: SizedBox(
-      width: 420,
-      child: FormTextField(
-        controller: _address,
-        autofocus: true,
-        url: true,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          hintText: 'http://127.0.0.1:7890',
-          helperText: tr('支持 HTTP、HTTPS、SOCKS5'),
-        ),
-      ),
-    ),
-    actions: [
-      FocusRing(
-        radius: 20,
-        child: TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('取消')),
-        ),
-      ),
-      FocusRing(
-        radius: 20,
-        child: FilledButton(onPressed: _submit, child: Text(tr('保存'))),
-      ),
-    ],
   );
 }

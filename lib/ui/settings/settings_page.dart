@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_language.dart';
-import '../../app_update.dart';
 import '../../local_store.dart';
 import '../../resource_settings_editor.dart';
 import '../app_scope.dart';
@@ -45,53 +44,6 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
           ),
         ),
 );
-
-Future<void> openNetworkSettings(BuildContext context, LocalStore store) =>
-    openPage<void>(context, (_) => _NetworkSettingsPage(store: store));
-
-class _NetworkSettingsPage extends StatefulWidget {
-  const _NetworkSettingsPage({required this.store});
-  final LocalStore store;
-
-  @override
-  State<_NetworkSettingsPage> createState() => _NetworkSettingsPageState();
-}
-
-class _NetworkSettingsPageState extends State<_NetworkSettingsPage> {
-  ResourceSettingsEditor? _editor;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _editor ??= ResourceSettingsEditor(
-      AppScope.of(context).repository,
-      widget.store,
-    )..load();
-  }
-
-  @override
-  void dispose() {
-    _editor?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(SettingsGroup.network.label)),
-    body: ListView(
-      dragStartBehavior: AppScope.dragStartOf(context),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        SettingsSection(
-          group: SettingsGroup.network,
-          store: widget.store,
-          editor: _editor!,
-          open: (title, body) => _openFullPage(context, title, body),
-        ),
-      ],
-    ),
-  );
-}
 
 void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
     openPage<void>(
@@ -173,16 +125,7 @@ class _SettingsPageState extends State<SettingsPage> {
             : tr('无痕浏览、封面模糊'),
       SettingsGroup.download =>
         Platform.isAndroid ? tr('画质、目录、并发与自动导出') : tr('画质、目录、VIP 集与并发'),
-      SettingsGroup.network => tr('代理、并发与站源规则'),
-      SettingsGroup.data =>
-        scope.webDavSync?.configured == true
-            ? tr('WebDAV 已配置 · 备份与清理')
-            : tr('WebDAV、备份与缓存清理'),
       SettingsGroup.users => tr('当前：{0}', [store.profile.name]),
-      SettingsGroup.about =>
-        scope.version.isEmpty
-            ? tr('版本未知')
-            : tr('版本 {0}', [formatDisplayVersion(scope.version)]),
     };
   }
 
@@ -272,7 +215,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('设置'))),
       body: ListenableBuilder(
-        listenable: Listenable.merge([widget.store, ?scope.webDavSync]),
+        listenable: widget.store,
         builder: (context, _) => ListView(
           dragStartBehavior: AppScope.dragStartOf(context),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

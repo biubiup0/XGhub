@@ -349,9 +349,6 @@ const englishTexts = <String, String>{
   '设备注册失败': 'Device registration failed',
   '正在注册{0}的设备，完成后自动进入':
       'Registering the device for {0}; you\'ll continue automatically when done',
-  '{0}\n\n可以直接重试，或在网络设置中修改代理后重试。':
-      '{0}\n\nRetry now, or change the proxy in network settings and retry.',
-  '网络设置': 'Network settings',
   '所选剧集已在下载列表中': 'The selected episodes are already in the download list',
   '保留': 'Keep',
   '{0} 集未能删除：{1}': '{0} episodes couldn\'t be deleted: {1}',

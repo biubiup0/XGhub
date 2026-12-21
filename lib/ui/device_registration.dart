@@ -5,7 +5,6 @@ import '../core_bridge.dart';
 import '../local_store.dart';
 import '../models.dart';
 import 'app_scope.dart';
-import 'settings/settings_page.dart';
 import 'update_prompt.dart';
 import 'widgets/focus_ring.dart';
 
@@ -110,11 +109,6 @@ class _RegistrationDialogState extends State<_RegistrationDialog> {
     if (mounted) setState(() => _error = error);
   }
 
-  Future<void> _openProxy() async {
-    await openNetworkSettings(context, widget.store);
-    if (mounted) await _register();
-  }
-
   @override
   Widget build(BuildContext context) {
     final error = _error;
@@ -139,17 +133,10 @@ class _RegistrationDialogState extends State<_RegistrationDialog> {
                   ),
                 ],
               )
-            : Text(tr('{0}\n\n可以直接重试，或在网络设置中修改代理后重试。', [error])),
+: Text(tr('{0}', [error])),
         actions: error == null
             ? null
             : [
-                FocusRing(
-                  radius: 20,
-                  child: TextButton(
-                    onPressed: _openProxy,
-                    child: Text(tr('网络设置')),
-                  ),
-                ),
                 FocusRing(
                   radius: 20,
                   child: FilledButton(
