@@ -72,6 +72,8 @@ python3 scripts/build_native.py --platform ohos
 
 输出 `ohos/entry/libs/arm64-v8a/libduanju_core.so`，并自动删除同目录的 `.h`。
 
+> 构建 HAP 时 Flutter OHOS 会把 `ohos/entry/src/main/resources/base/profile/buildinfo.json5` 移动到生成的 `ohos/entry/src/main/resources/rawfile/` 下。这是构建行为，不是源码丢失；`rawfile/` 已加入忽略规则。构建后如需保持工作树干净，可执行 `git checkout -- ohos/entry/src/main/resources/base/profile/buildinfo.json5`。
+
 4. 首次签名（设备需连接，账号需已登录）：
 
 ```bash
