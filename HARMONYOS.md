@@ -19,34 +19,44 @@
 - JDK 17（Temurin）。
 - Flutter `3.47.9-ohos-1.0.0`（`https://atomgit.com/oh-flutter/flutter_flutter`，tag `3.47.9-ohos-1.0.0`）。
 - Go OHOS 工具链：`https://gitcode.com/Ember5843/go-ohos-1.26`（Go 1.26.5）。本机构建时打了两处 host 兼容补丁，见下。
-- DevEco CLI `@deveco/deveco-cli@1.3.2`，配合 `DEVECO_CLI_CLT_PATH` 使用。
+- DevEco CLI `@deveco/deveco-cli@1.3.2`（`npm install --prefix "$HS/env/npm-global" @deveco/deveco-cli@1.3.2`），二进制在 `$HS/env/npm-global/node_modules/.bin/devecocli`，配合 `DEVECO_CLI_CLT_PATH` 使用。
+- `git-lfs`：`flutter pub get` 需要拉取 `media_kit_libs_ohos_video` 里的 `libmpv.so.2`（约 93 MB），当前放在 `$HS/env/bin/git-lfs`。
 - 真机：VOL-AL00，HarmonyOS 7.0.0.115，API 26。
 
 ## 构建
 
-环境变量示例（按实际英文路径替换）：
+环境变量（当前本机已经放在 `/Users/biubiup0/ohos/env.sh`，可直接 `source`）：
 
 ```bash
 export HS=/Users/biubiup0/ohos
-export CLT=$HS/env/clt
-export HOS_SDK_HOME=$CLT/sdk
-export DEVECO_SDK_HOME=$CLT/sdk
-export OHOS_NDK_HOME=$CLT/sdk/default/openharmony
-export OHOS_CC=$CLT/sdk/default/openharmony/native/llvm/bin/aarch64-unknown-linux-ohos-clang
-export JAVA_HOME="$(ls -d $HS/env/jdk/*/Contents/Home | head -1)"
-export PUB_CACHE=$HS/env/pub-cache
-export HOME=$HS/home
-export HVIGOR_USER_HOME=$HS/hvigor-home
-export DEVECO_CLI_CLT_PATH=$CLT
-export PATH="$HS/env/bin:$HS/env/flutter/bin:$JAVA_HOME/bin:$CLT/bin:$CLT/ohpm/bin:$CLT/hvigor/bin:$CLT/tool/node/bin:$CLT/sdk/default/openharmony/toolchains:$PATH"
-export GOROOT=$HS/tools/go-ohos-1.26
-export GOPATH=$HS/tools/gopath
-export GOMODCACHE=$HS/tools/gomodcache
-export GOCACHE=$HS/tools/gocache
+export CLT="$HS/env/clt"
+export HOS_SDK_HOME="$CLT/sdk"
+export DEVECO_SDK_HOME="$CLT/sdk"
+export OHOS_NDK_HOME="$CLT/sdk/default/openharmony"
+export OHOS_CC="$CLT/sdk/default/openharmony/native/llvm/bin/aarch64-unknown-linux-ohos-clang"
+export JAVA_HOME="$(ls -d "$HS"/env/jdk/*/Contents/Home | head -1)"
+export PUB_CACHE="$HS/env/pub-cache"
+export HOME="$HS/home"
+export XDG_CONFIG_HOME="$HS/env/xdg-config"
+export GIT_CONFIG_GLOBAL="/Users/biubiup0/.gitconfig"
+export HVIGOR_USER_HOME="$HS/hvigor-home"
+export npm_config_cache="$HS/npm-cache"
+export DEVECO_CLI_CLT_PATH="$CLT"
+export PATH="$HS/env/bin:$HS/env/flutter/bin:$HS/env/npm-global/node_modules/.bin:$JAVA_HOME/bin:$CLT/bin:$CLT/ohpm/bin:$CLT/hvigor/bin:$CLT/tool/node/bin:$CLT/sdk/default/openharmony/toolchains:$PATH"
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
+export GOROOT="$HS/tools/go-ohos-1.26"
+export GOPATH="$HS/tools/gopath"
+export GOMODCACHE="$HS/tools/gomodcache"
+export GOCACHE="$HS/tools/gocache"
+export TMPDIR="$HS/env/tmp"
 export PATH="$GOROOT/bin:$PATH"
+mkdir -p "$TMPDIR"
 ```
 
-1. 在 `HOME` 下准备 `~/.npmrc`（hvigor 依赖）：
+`GIT_CONFIG_GLOBAL` 是为了在 `HOME` 指向英文目录后仍能使用本机 git/LFS 配置，可按需修改。
+
+1. 可选：如果 hvigor 报 `.npmrc` 错误，在 `HOME` 下创建 `~/.npmrc`：
 
 ```ini
 registry=https://repo.huaweicloud.com/repository/npm/
@@ -136,6 +146,13 @@ GOROOT_BOOTSTRAP=/path/to/go1.27.x bash make.bash
 - 投屏、桌面窗口特性、鸿蒙 PC / 电视：未做。
 - media_kit 的 OHOS 适配目前不支持硬件解码，libmpv 走 CPU 解码，需要评估发热和续航。
 - 画质/性能、后台下载、长时间播放等需要更多真机回归。
+
+## 当前本机环境
+
+- 工具链与缓存：`/Users/biubiup0/ohos/env`（CLT、Flutter、JDK、pub cache、git-lfs、DevEco CLI）和 `/Users/biubiup0/ohos/tools`（Go OHOS 工具链与 Go 缓存）。
+- 工程：`/Users/biubiup0/ohos/guoapp`（ASCII 路径；`source /Users/biubiup0/ohos/env.sh` 后可直接构建）。
+- 签名材料与登录态：`/Users/biubiup0/ohos/home/.ohos/config`、`/Users/biubiup0/ohos/home/.config/deveco-cli`。
+- 当前工作区的 `guoapp` 是源码备份/同步用副本；构建请使用 ASCII 路径下的工程。
 
 ## 目录约定
 
