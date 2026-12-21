@@ -26,7 +26,6 @@ import 'shell/app_shell.dart';
 import 'terms_page.dart';
 import 'theme/app_theme.dart';
 import 'theme/motion.dart';
-import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
 import 'widgets/focus_ring.dart';
 
@@ -58,7 +57,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   );
   GlobalKey<AppShellState>? _shell;
   int? _shellEpoch;
-  Color? _systemColor;
   int? _profileEpoch;
   var _television = false;
   var _phone = false;
@@ -84,7 +82,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     if (widget.store case final store?) {
       _webDavSync = WebDavSyncController(store);
     }
-    _loadSystemColor();
   }
 
   @override
@@ -115,7 +112,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _backgroundPlayback.syncAppLifecycle(state);
     if (state == AppLifecycleState.resumed) {
-      _loadSystemColor();
       _webDavSync?.onResumed();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
@@ -133,13 +129,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     }
 
     if (mounted) (context as Element).visitChildren(rebuild);
-  }
-
-  Future<void> _loadSystemColor() async {
-    final color = await readSystemColor();
-    if (mounted && color != _systemColor) {
-      setState(() => _systemColor = color);
-    }
   }
 
   static final _focusKeys = {
@@ -402,11 +391,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           : CoverBlur.off;
     }
     final coverBlur = _coverBlur ?? CoverBlur.off;
-    final systemColor = (store?.followSystemColor ?? true)
-        ? _systemColor
-        : null;
-    final seed =
-        systemColor ?? Color((store?.themeColor ?? ThemeColor.orange).seed);
+    final seed = Color((store?.themeColor ?? ThemeColor.orange).seed);
     final pureBlack = store?.pureBlack ?? false;
     final paletteChanged = _themeKey?.$1 != seed;
     if ((seed, television, pureBlack) != _themeKey) {
@@ -459,7 +444,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
               webDavSync: _webDavSync,
               backgroundPlayback: _backgroundPlayback,
               formFactor: formFactor,
-              systemColorAvailable: _systemColor != null,
               version: widget.version,
               child: CoverBlurScope(
                 mode: coverBlur,

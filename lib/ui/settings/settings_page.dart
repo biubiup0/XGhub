@@ -157,9 +157,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return switch (group) {
       SettingsGroup.appearance => [
         themeModes[store.themeMode],
-        scope.systemColorAvailable && store.followSystemColor
-            ? tr('系统取色')
-            : store.themeColor.label,
+        store.themeColor.label,
         displayModes[platformDisplayMode(store.displayMode)],
       ].join(' · '),
       SettingsGroup.playback => tr('倍速、清晰度、比例与解码'),

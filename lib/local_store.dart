@@ -38,7 +38,6 @@ Map<String, String> get incognitoBrowseModes => {
   'all': tr('全部'),
 };
 const _movedFlags = {
-  'followSystemColor': 'followSystemColor',
   'checkUpdates': 'checkUpdates',
   'shareUsage': 'shareUsage',
   'autoExport': 'exportAfterDownload',
@@ -48,7 +47,6 @@ const _movedFlags = {
 };
 const _movedTexts = {'themeColor', 'ignoredUpdate'};
 const _backupFlagDefaults = {
-  'followSystemColor': true,
   'televisionKeyboard': false,
   'historyTab': true,
   'exploreBanner': true,
@@ -203,7 +201,6 @@ class LocalStore extends ChangeNotifier {
     language,
     displayMode,
     themeMode,
-    followSystemColor,
     themeColor,
     pureBlack,
     translateContent,
@@ -728,7 +725,6 @@ class LocalStore extends ChangeNotifier {
     return _languages.contains(value) ? value as String : 'zh';
   }
 
-  bool get followSystemColor => _backupFlag('followSystemColor');
   ThemeColor get themeColor =>
       ThemeColor.byName(_settings['themeColor']) ?? ThemeColor.orange;
   bool get desktopSidebar => preferences.getBool('desktopSidebar') ?? false;
@@ -1092,15 +1088,8 @@ class LocalStore extends ChangeNotifier {
       : Future.value();
   Future<void> setLanguage(String value) =>
       _languages.contains(value) ? _setting('language', value) : Future.value();
-  Future<void> setFollowSystemColor(bool value) =>
-      _setting('followSystemColor', value);
-  Future<void> setThemeColor(ThemeColor value, {bool usePreset = false}) =>
-      _queue(
-        () => _saveSettings({
-          ..._settings,
-          'themeColor': value.name,
-          if (usePreset) 'followSystemColor': false,
-        }),
+  Future<void> setThemeColor(ThemeColor value) => _queue(
+        () => _saveSettings({..._settings, 'themeColor': value.name}),
       );
   Future<void> setDesktopSidebar(bool value) => _queue(() async {
     await preferences.setBool('desktopSidebar', value);
@@ -1904,10 +1893,8 @@ class LocalStore extends ChangeNotifier {
         !_languages.contains(data['language'])) {
       throw FormatException(tr('备份语言设置无效'));
     }
-    if (data.containsKey('followSystemColor') &&
-            data['followSystemColor'] is! bool ||
-        data.containsKey('themeColor') &&
-            ThemeColor.byName(data['themeColor']) == null) {
+    if (data.containsKey('themeColor') &&
+        ThemeColor.byName(data['themeColor']) == null) {
       throw FormatException(tr('备份主题色设置无效'));
     }
     if (data.containsKey('blurCoversLaunch') &&

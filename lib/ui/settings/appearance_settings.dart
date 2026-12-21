@@ -50,7 +50,6 @@ class AppearanceSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final following = scope.systemColorAvailable && store.followSystemColor;
     final colors = Theme.of(context).colorScheme;
     final theme = _Section(
       title: tr('主题模式'),
@@ -87,20 +86,6 @@ class AppearanceSettings extends StatelessWidget {
     final palette = _Section(
       title: tr('主题色'),
       children: [
-        SettingsTile(
-          icon: Icons.auto_awesome_outlined,
-          title: tr('跟随系统取色'),
-          subtitle: scope.systemColorAvailable ? null : tr('本机不支持，使用预设色板'),
-          enabled: scope.systemColorAvailable,
-          trailing: Icon(
-            following ? Icons.check_circle_rounded : Icons.circle_outlined,
-            color: following ? colors.primary : colors.outline,
-          ),
-          onTap: scope.systemColorAvailable
-              ? () =>
-                    saveSetting(context, () => store.setFollowSystemColor(true))
-              : null,
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
           child: LayoutBuilder(
@@ -121,10 +106,10 @@ class AppearanceSettings extends StatelessWidget {
                       width: (box.maxWidth - gap * (columns - 1)) / columns,
                       child: _Choice(
                         label: color.label,
-                        selected: !following && store.themeColor == color,
+                        selected: store.themeColor == color,
                         onTap: () => saveSetting(
                           context,
-                          () => store.setThemeColor(color, usePreset: true),
+                          () => store.setThemeColor(color),
                         ),
                         preview: Container(
                           width: diameter,
@@ -134,7 +119,7 @@ class AppearanceSettings extends StatelessWidget {
                             color: Color(color.seed),
                             border: Border.all(color: colors.outlineVariant),
                           ),
-                          child: !following && store.themeColor == color
+                          child: store.themeColor == color
                               ? Icon(
                                   Icons.check_rounded,
                                   color:

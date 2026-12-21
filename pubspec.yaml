@@ -54,7 +54,6 @@ dependencies:
       url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
       ref: br_3.41_dev
       path: packages/package_info_plus/package_info_plus
-  dynamic_color: ^2.1.0
   url_launcher:
     git:
       url: https://gitcode.com/CPF-Flutter/flutter_packages.git
@@ -70,11 +69,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 dependency_overrides:
-  dynamic_color:
-    git:
-      url: https://gitcode.com/CPF-Flutter/fluttertpc_dynamic_color.git
-      ref: dynamic_color-1.8.1-ohos-1.0.0
-      path: packages/dynamic_color
   media_kit:
     git:
       url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git

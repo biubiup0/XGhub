@@ -97,7 +97,6 @@ class AppScope extends InheritedWidget {
     this.webDavSync,
     this.backgroundPlayback,
     this.formFactor,
-    this.systemColorAvailable = false,
     this.version = '',
     required super.child,
   });
@@ -105,7 +104,6 @@ class AppScope extends InheritedWidget {
   final WebDavSyncController? webDavSync;
   final BackgroundPlaybackController? backgroundPlayback;
   final FormFactor? formFactor;
-  final bool systemColorAvailable;
   final String version;
 
   bool get television => formFactor == FormFactor.television;
@@ -151,6 +149,5 @@ class AppScope extends InheritedWidget {
       webDavSync != oldWidget.webDavSync ||
       backgroundPlayback != oldWidget.backgroundPlayback ||
       formFactor != oldWidget.formFactor ||
-      systemColorAvailable != oldWidget.systemColorAvailable ||
       version != oldWidget.version;
 }
