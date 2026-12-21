@@ -13,14 +13,34 @@ dependencies:
     sdk: flutter
   video_player: ^2.9.2
   ffi: ^2.2.0
-  media_kit: 1.2.6
-  media_kit_video: 2.0.1
-  media_kit_libs_video: ^1.0.7
+  media_kit:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: media_kit
+  media_kit_video:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: media_kit_video
+  media_kit_libs_video:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: libs/universal/media_kit_libs_video
   path: ^1.9.1
-  path_provider: ^2.1.5
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/path_provider/path_provider
   path_provider_platform_interface: ^2.1.3
   path_provider_windows: ^2.3.0
-  shared_preferences: ^2.5.5
+  shared_preferences:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/shared_preferences/shared_preferences
   shared_preferences_platform_interface: ^2.4.2
   shared_preferences_windows:
     path: packages/shared_preferences_windows
@@ -29,9 +49,17 @@ dependencies:
   file_picker: 13.1.0
   crypto: ^3.0.7
   window_manager: ^0.5.1
-  package_info_plus: ^10.2.1
+  package_info_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      ref: br_3.41_dev
+      path: packages/package_info_plus/package_info_plus
   dynamic_color: ^2.1.0
-  url_launcher: ^6.3.3
+  url_launcher:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/url_launcher/url_launcher
   lpinyin: ^2.0.3
   qr: ^4.0.1
   google_mlkit_translation: 0.15.1
@@ -42,12 +70,50 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 dependency_overrides:
+  dynamic_color:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_dynamic_color.git
+      ref: dynamic_color-1.8.1-ohos-1.0.0
+      path: packages/dynamic_color
+  media_kit:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: media_kit
+  media_kit_video:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: media_kit_video
+  media_kit_libs_video:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
+      ref: 1.2.6-ohos-1.0.0
+      path: libs/universal/media_kit_libs_video
   media_kit_libs_windows_video:
     path: packages/media_kit_libs_windows_video
-  media_kit_video:
-    path: packages/media_kit_video
   shared_preferences_windows:
     path: packages/shared_preferences_windows
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/path_provider/path_provider
+  shared_preferences:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/shared_preferences/shared_preferences
+  url_launcher:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: oh-3.47.7-dev
+      path: packages/url_launcher/url_launcher
+  package_info_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      ref: br_3.41_dev
+      path: packages/package_info_plus/package_info_plus
 
 flutter:
   config:

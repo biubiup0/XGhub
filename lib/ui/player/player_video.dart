@@ -9,6 +9,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+// media_kit_video 的鸿蒙适配版没有导出 Wakelock，直接从 src 引入。
+// ignore: implementation_imports
+import 'package:media_kit_video/src/utils/wakelock.dart';
 
 import '../../android_exo_player.dart';
 import '../../playback_preferences.dart';

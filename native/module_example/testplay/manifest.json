@@ -1,0 +1,11 @@
+{
+  "id": "testplay",
+  "name": "测试播放",
+  "version": "1.0.0",
+  "description": "本地测试模块：一集测试视频，用于验证鸿蒙播放链路。",
+  "runtime": "js",
+  "api": 1,
+  "adult": false,
+  "hosts": ["test-streams.mux.dev"],
+  "capabilities": ["search"]
+}

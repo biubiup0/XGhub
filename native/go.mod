@@ -1,6 +1,6 @@
 module duanjuapp/native
 
-go 1.26.10
+go 1.26.5
 
 require (
 	github.com/bogdanfinn/fhttp v0.6.9

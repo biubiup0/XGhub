@@ -9,7 +9,7 @@ from app_build import app, prepare_bundled_modules
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('--platform', choices=['android', 'windows', 'darwin', 'linux'], required=True)
+parser.add_argument('--platform', choices=['android', 'windows', 'darwin', 'linux', 'ohos'], required=True)
 parser.add_argument('--abi', action='append', choices=['arm64-v8a', 'armeabi-v7a', 'x86_64'])
 parser.add_argument('--bundle', action='append', default=[], help='内置模块目录，可多次指定；也可用逗号分隔写在环境变量 BUNDLED_MODULES 里')
 options = parser.parse_args()
@@ -74,6 +74,25 @@ elif options.platform == 'windows':
         raise SystemExit('请安装 MinGW-w64，并将其 bin 目录加入 PATH。')
     build('windows', 'amd64', compiler, root / 'windows' / 'runner' / 'duanju_core.dll',
           {'CGO_LDFLAGS': '-static-libgcc'})
+elif options.platform == 'ohos':
+    compiler = os.environ.get('OHOS_CC')
+    if not compiler:
+        sdk_home = os.environ.get('HOS_SDK_HOME') or os.environ.get('DEVECO_SDK_HOME')
+        if sdk_home:
+            candidates = sorted(Path(sdk_home).glob(
+                'default/openharmony/native/llvm/bin/aarch64-*-linux-ohos-clang'))
+            if candidates:
+                compiler = str(candidates[0])
+    if not compiler:
+        raise SystemExit('请设置 OHOS_CC 为 HarmonyOS NDK 的 aarch64-linux-ohos clang，'
+                         '或设置 HOS_SDK_HOME / DEVECO_SDK_HOME。')
+    output = root / 'ohos' / 'entry' / 'libs' / 'arm64-v8a' / 'libduanju_core.so'
+    build('openharmony', 'arm64', compiler, output, {
+        'GOTOOLCHAIN': 'local',
+        'CGO_CFLAGS': '-O2 -ffunction-sections -fdata-sections',
+        'CGO_LDFLAGS': '-Wl,--gc-sections -Wl,--as-needed',
+    })
+    output.with_suffix('.h').unlink(missing_ok=True)
 elif options.platform == 'linux':
     if platform.system() != 'Linux':
         raise SystemExit('Linux 核心需要在 Linux 上构建。')
