@@ -222,6 +222,39 @@ class _BackGestureTransition extends AnimatedWidget {
   }
 }
 
+class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SlidePageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Motion.long;
+
+  @override
+  Duration get reverseTransitionDuration => Motion.medium;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (Motion.reduced(context)) return child;
+    final enter = CurvedAnimation(
+      parent: animation,
+      curve: Motion.enter,
+      reverseCurve: Motion.exit,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: const Offset(1, 0),
+        end: Offset.zero,
+      ).animate(enter),
+      child: child,
+    );
+  }
+}
+
 class _FadePageTransitionsBuilder extends PageTransitionsBuilder {
   const _FadePageTransitionsBuilder();
 
@@ -258,10 +291,12 @@ PageTransitionsTheme pageTransitions({required bool television}) {
         TargetPlatform.windows: fade,
         TargetPlatform.linux: fade,
         TargetPlatform.fuchsia: fade,
+        TargetPlatform.ohos: fade,
       },
     );
   }
   const scale = _FadeScalePageTransitionsBuilder();
+  const slide = _SlidePageTransitionsBuilder();
   return const PageTransitionsTheme(
     builders: {
       TargetPlatform.android: scale,
@@ -270,6 +305,9 @@ PageTransitionsTheme pageTransitions({required bool television}) {
       TargetPlatform.windows: scale,
       TargetPlatform.linux: scale,
       TargetPlatform.fuchsia: scale,
+      // HarmonyOS 原生 Flutter 默认会回退到 ZoomPageTransitionsBuilder。
+      // 整页缩放 + 淡入需要额外合成全屏图层，改用纯平移动画更省 GPU。
+      TargetPlatform.ohos: slide,
     },
   );
 }

@@ -16,7 +16,6 @@ import '../core_bridge.dart';
 import '../local_store.dart';
 import '../page_animation.dart';
 import 'shell/page_transition.dart';
-import '../theme_color.dart';
 import '../webdav_sync.dart';
 import 'app_scope.dart';
 import 'cover_blur.dart';
@@ -391,9 +390,8 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           : CoverBlur.off;
     }
     final coverBlur = _coverBlur ?? CoverBlur.off;
-    final seed = Color((store?.themeColor ?? ThemeColor.orange).seed);
+    final seed = AppTheme.accentSeed;
     final pureBlack = store?.pureBlack ?? false;
-    final paletteChanged = _themeKey?.$1 != seed;
     if ((seed, television, pureBlack) != _themeKey) {
       _themeKey = (seed, television, pureBlack);
       _themes = (
@@ -484,7 +482,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           ),
         ),
       ),
-      themeAnimationDuration: paletteChanged ? Duration.zero : Motion.long,
+      themeAnimationDuration: Motion.long,
       themeAnimationCurve: Motion.standard,
       home: switch (store) {
         null => _BootScreen(

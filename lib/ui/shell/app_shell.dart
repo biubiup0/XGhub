@@ -26,7 +26,6 @@ import '../history/history_page.dart';
 import '../mine/mine_page.dart';
 import '../player/docked_playback_bar.dart';
 import '../update_prompt.dart';
-import '../widgets/page_header.dart';
 import '../modules/module_install.dart';
 import 'navigation_dock.dart';
 import '../theme/motion.dart';
@@ -47,6 +46,9 @@ enum AppTab {
   final IconData icon;
   final IconData selectedIcon;
 }
+
+/// 底栏从开始淡出到完全隐藏所需的滚动距离。
+const _dockAutoHideDistance = 36.0;
 
 Future<T?> openPage<T>(BuildContext context, WidgetBuilder builder) =>
     Navigator.of(
@@ -263,14 +265,14 @@ class AppShellState extends State<AppShell>
     } else if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
       final before = metrics.extentBefore;
-      final next = (_bars.value + delta / PageHeader.phoneHeight).clamp(
+      final next = (_bars.value + delta / _dockAutoHideDistance).clamp(
         0.0,
-        (before / PageHeader.phoneHeight).clamp(0.0, 1.0),
+        (before / _dockAutoHideDistance).clamp(0.0, 1.0),
       );
       if (next != _bars.value) _bars.value = next;
     } else if (notification is ScrollEndNotification) {
       final hide =
-          _bars.value >= .5 && metrics.extentBefore >= PageHeader.phoneHeight;
+          _bars.value >= .5 && metrics.extentBefore >= _dockAutoHideDistance;
       _settleBars(hide ? 1 : 0);
     }
     return false;
@@ -819,7 +821,6 @@ class _PhoneBottomBar extends StatelessWidget {
     final hidden = preferences.autoHide
         ? context.dependOnInheritedWidgetOfExactType<ShellBars>()!.hidden
         : const AlwaysStoppedAnimation<double>(0.0);
-    final extent = NavigationDock.extentOf(context, style: preferences.style);
     final animate = PageAnimationScope.of(context) != PageAnimation.none;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final reserveDock = !covered && !keyboardOpen;
@@ -843,9 +844,10 @@ class _PhoneBottomBar extends StatelessWidget {
           final active = visible && hidden.value < 1;
           final scrolled = shown * hidden.value;
           final dockHidden = (1 - shown) + scrolled;
-          final shift = extent * (reserveDock ? dockHidden : scrolled);
-          return Transform.translate(
-            offset: Offset(0, shift),
+          // 上滑时底栏原地淡出，不再整条滑走；透明度与滚动距离成正比，
+          // 这样页面内容不会跟着底栏移动，视觉也更轻。
+          return Opacity(
+            opacity: (1 - dockHidden).clamp(0.0, 1.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -854,7 +856,7 @@ class _PhoneBottomBar extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   heightFactor: reserveDock ? 1 : shown,
                   child: Transform.translate(
-                    offset: Offset(0, bottomInset * dockHidden),
+                    offset: Offset(0, bottomInset * (1 - shown)),
                     child: TickerMode(
                       enabled: active && shown == 1,
                       child: ExcludeFocus(

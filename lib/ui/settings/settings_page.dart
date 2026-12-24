@@ -109,7 +109,6 @@ class _SettingsPageState extends State<SettingsPage> {
     return switch (group) {
       SettingsGroup.appearance => [
         themeModes[store.themeMode],
-        store.themeColor.label,
         displayModes[platformDisplayMode(store.displayMode)],
       ].join(' · '),
       SettingsGroup.playback => tr('倍速、清晰度、比例与解码'),
@@ -225,7 +224,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 for (final group in SettingsGroup.values)
                   if (group.visibleFor(television: television))
                     SettingsTile(
-                      icon: group.icon,
+                      icon: group == SettingsGroup.users ? null : group.icon,
                       title: group.label,
                       subtitle: _summary(group),
                       onTap: () => _openGroup(group),
@@ -431,7 +430,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(top: 4),
           child: SettingsGroupItem(
             key: ValueKey('settings-${group.name}'),
-            icon: group.icon,
+            icon: group == SettingsGroup.users ? null : group.icon,
             label: group.label,
             selected: group == _group,
             focusNode: _groupFocus[group.index],

@@ -5,6 +5,7 @@ import '../../app_language.dart';
 import '../../download_converter.dart';
 import '../../merge_queue.dart';
 import '../../download_overview.dart';
+import '../../header_preferences.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
@@ -16,6 +17,7 @@ import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../settings/settings_page.dart';
 import '../widgets/drama_tile.dart';
+import '../widgets/frosted_header.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/page_header.dart';
 import '../widgets/group_card.dart';
@@ -119,13 +121,16 @@ class MinePage extends StatelessWidget {
   Widget _phone(BuildContext context) {
     const width = 100.0;
     final history = store.history.take(20).toList();
-    return ListView(
+    final headerPrefs = store.headerPreferences;
+    final frosted = headerPrefs.style == HeaderStyle.frostedGradient;
+    final content = ListView(
       dragStartBehavior: AppScope.dragStartOf(context),
       padding: EdgeInsets.only(
+        top: frosted ? PageHeader.phoneHeight : 0,
         bottom: MediaQuery.paddingOf(context).bottom + 24,
       ),
       children: [
-        PageHeader(title: tr('我的')),
+        if (!frosted) PageHeader(title: tr('我的')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _userCard(context),
@@ -157,6 +162,22 @@ class MinePage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _entries(context),
+        ),
+      ],
+    );
+    if (!frosted) return content;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        content,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: FrostedPageHeader(
+            opacity: headerPrefs.opacity,
+            child: PageHeader(title: tr('我的')),
+          ),
         ),
       ],
     );

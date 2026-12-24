@@ -7,6 +7,23 @@ import 'motion.dart';
 
 // Adapted from LimbusCalc's lib/app_theme.dart (GPL-3.0).
 
+/// 与 HGhub 2.0.356 对齐的强调色和底栏色。
+abstract final class HgPalette {
+  static const darkPrimary = Color(0xFFFFCC00);
+  static const lightPrimary = Color(0xFFE6A800);
+  static const darkOnPrimary = Color(0xFF1A1A1A);
+  static const lightOnPrimary = Color(0xFFFFFFFF);
+
+  static const darkSecondaryText = Color(0xFFFFFFFF);
+  static const lightSecondaryText = Color(0xFF6B6B75);
+
+  static Color primary(Brightness brightness) =>
+      brightness == Brightness.dark ? darkPrimary : lightPrimary;
+
+  static Color secondaryText(Brightness brightness) =>
+      brightness == Brightness.dark ? darkSecondaryText : lightSecondaryText;
+}
+
 abstract final class AppRadius {
   static const double card = 24;
   static const double item = 14;
@@ -145,6 +162,9 @@ abstract final class AppTheme {
 
   static final _schemes = <(Color, Brightness), ColorScheme>{};
 
+  /// 外观设置已移除色板；应用统一使用 HGhub 的暖金色强调色。
+  static const accentSeed = HgPalette.darkPrimary;
+
   static ColorScheme _seeded(Color seed, Brightness brightness) {
     final key = (seed, brightness);
     if (_schemes[key] case final cached?) return cached;
@@ -184,8 +204,8 @@ abstract final class AppTheme {
     final dark = brightness == Brightness.dark;
     final white = seed == Colors.white;
     final seeded = _seeded(seed, brightness);
-    final ink = dark ? const Color(0xFFE9EAEC) : const Color(0xFF17212F);
-    final muted = dark ? const Color(0xFFA5A8AF) : const Color(0xFF526071);
+    final ink = dark ? Colors.white : const Color(0xFF17212F);
+    final muted = dark ? Colors.white : const Color(0xFF526071);
     final border = dark ? const Color(0xFF3D3F44) : const Color(0xFFE2E7EE);
     final card = dark ? const Color(0xFF252628) : Colors.white;
     final page = dark
@@ -194,6 +214,8 @@ abstract final class AppTheme {
         ? Colors.white
         : const Color(0xFFF0F2F5);
     var scheme = seeded.copyWith(
+      primary: HgPalette.primary(brightness),
+      onPrimary: dark ? HgPalette.darkOnPrimary : HgPalette.lightOnPrimary,
       surface: page,
       surfaceContainerLowest: card,
       surfaceContainerLow: card,

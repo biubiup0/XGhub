@@ -180,14 +180,16 @@ class SettingsGroupItem extends StatelessWidget {
                 child: Row(
                   children: [
                     const SizedBox(width: 14),
-                    Icon(
-                      icon,
-                      size: 20,
-                      color: selected
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 12),
+                    if (icon case final icon?) ...[
+                      Icon(
+                        icon,
+                        size: 20,
+                        color: selected
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Text(
                         label,

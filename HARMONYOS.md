@@ -102,7 +102,7 @@ hdc shell aa start -a EntryAbility -b com.guoapp.app
 
 ## 本分支的改动
 
-- 新增 `ohos/` 平台工程；`bundleName=com.guoapp.app`，应用名“小果影视”，版本 2.0.7。
+- 新增 `ohos/` 平台工程；`bundleName=com.guoapp.app`，应用名“XGhub”，版本 2.0.7。
 - `lib/core_bridge.dart`：在 HarmonyOS（`Platform.operatingSystem == 'ohos'`）上加载 `libduanju_core.so`。使用字符串判断而不是 `Platform.isOhos`，便于官方 Flutter 仍能编译同一份源码。
 - `scripts/build_native.py`：新增 `--platform ohos`，使用 HarmonyOS NDK 的 `aarch64-unknown-linux-ohos-clang` 交叉编译，默认读取 `HOS_SDK_HOME` / `DEVECO_SDK_HOME`。
 - `native/go.mod`：`go` 指令从 1.26.10 降为 1.26.5，以匹配当前 OHOS Go fork。

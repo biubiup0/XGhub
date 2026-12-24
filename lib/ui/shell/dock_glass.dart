@@ -56,6 +56,8 @@ class _DockGlassState extends State<DockGlass> {
   bool _loading = false;
   Offset _pointer = Offset.zero;
 
+  bool get _ohos => Platform.operatingSystem == 'ohos';
+
   void _hover(PointerEvent event) {
     final size = context.size!;
     final point = event.localPosition;
@@ -90,6 +92,7 @@ class _DockGlassState extends State<DockGlass> {
     if (widget.material != DockMaterial.liquidGlass ||
         _base != null ||
         _loading ||
+        _ohos ||
         !ui.ImageFilter.isShaderFilterSupported) {
       return;
     }
@@ -132,7 +135,7 @@ class _DockGlassState extends State<DockGlass> {
     required double ratio,
   }) {
     final radius = BorderRadius.circular(999);
-    final tint = dark ? const Color(0xff1c1e23) : Colors.white;
+    final tint = dark ? const Color(0xff1a1a1a) : Colors.white;
     final solidColor = dark
         ? colors.surfaceContainer
         : colors.surfaceContainerLowest;
@@ -158,6 +161,12 @@ class _DockGlassState extends State<DockGlass> {
       ),
     );
 
+    Widget tinted() => ColoredBox(
+      color: contrast || !active
+          ? colors.surface
+          : tint.withValues(alpha: opacity),
+    );
+
     final background = switch (widget.material) {
       DockMaterial.solid => ColoredBox(
         color: contrast
@@ -167,23 +176,15 @@ class _DockGlassState extends State<DockGlass> {
       DockMaterial.frosted => BackdropFilter(
         enabled: active && !contrast && opacity < .995,
         filter: DockGlass.frostedBlur,
-        child: ColoredBox(
-          color: contrast || !active
-              ? colors.surface
-              : tint.withValues(alpha: opacity),
-        ),
+        child: tinted(),
       ),
       DockMaterial.liquidGlass =>
         glass
             ? refract(lens: false)
             : BackdropFilter(
                 enabled: active && !contrast && opacity < .995,
-                filter: _frost,
-                child: ColoredBox(
-                  color: contrast || !active
-                      ? colors.surface
-                      : tint.withValues(alpha: opacity),
-                ),
+                filter: _ohos ? DockGlass.frostedBlur : _frost,
+                child: tinted(),
               ),
     };
 
@@ -197,21 +198,18 @@ class _DockGlassState extends State<DockGlass> {
       fit: StackFit.expand,
       children: [
         background,
-        Positioned.fromRect(
-          rect: widget.selection,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              color: colors.onSurface.withValues(
-                alpha: contrast ? .15 : (dark ? .16 : .12) * (1 - lift),
-              ),
-              shape: StadiumBorder(
-                side: contrast
-                    ? BorderSide(color: colors.onSurface, width: 2)
-                    : BorderSide.none,
+        if (contrast)
+          Positioned.fromRect(
+            rect: widget.selection,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: colors.onSurface.withValues(alpha: .15),
+                shape: StadiumBorder(
+                  side: BorderSide(color: colors.onSurface, width: 2),
+                ),
               ),
             ),
           ),
-        ),
         RepaintBoundary(child: widget.child),
         if (!glass)
           IgnorePointer(
@@ -297,6 +295,7 @@ class _DockGlassState extends State<DockGlass> {
         active &&
         !contrast &&
         !MediaQuery.disableAnimationsOf(context) &&
+        !_ohos &&
         _base != null;
     final opacity = widget.opacity.clamp(dockOpacityMin, dockOpacityMax);
     final lift = widget.material == DockMaterial.liquidGlass

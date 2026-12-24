@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../app_language.dart';
 import '../../page_animation.dart';
 import '../app_scope.dart';
 import '../shell/page_transition.dart';
 import '../theme/motion.dart';
 import '../theme/app_theme.dart';
-import 'bar_button.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
 
@@ -17,7 +15,6 @@ class CategoryTabs<T> extends StatefulWidget {
     required this.selected,
     required this.onSelected,
     this.startInset = 0,
-    this.onShowAll,
     this.pager,
   });
   static const phoneHeight = 48.0;
@@ -26,7 +23,6 @@ class CategoryTabs<T> extends StatefulWidget {
   final T selected;
   final PageController? pager;
   final ValueChanged<T> onSelected;
-  final void Function(BuildContext anchor)? onShowAll;
 
   @override
   State<CategoryTabs<T>> createState() => _CategoryTabsState<T>();
@@ -36,7 +32,6 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
   final _scroll = ScrollController();
   final _keys = <T, GlobalKey>{};
   final _row = GlobalKey();
-  bool _overflows = false;
   bool _bridgeJump = false;
 
   Duration get _duration => PageAnimationScope.of(context) == PageAnimation.none
@@ -77,20 +72,14 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
     );
   }
 
-  bool _metricsChanged(ScrollMetricsNotification notification) {
-    final overflows = notification.metrics.maxScrollExtent > 0;
-    if (overflows != _overflows) setState(() => _overflows = overflows);
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final form = AppScope.formFactorOf(context);
     final colors = Theme.of(context).colorScheme;
-    final (height, fontSize, padding, fade) = switch (form) {
-      FormFactor.phone => (CategoryTabs.phoneHeight, 16.0, 12.0, 26.0),
-      FormFactor.pad || FormFactor.window => (48.0, 15.0, 14.0, 32.0),
-      FormFactor.television => (44.0, 16.0, 16.0, 48.0),
+    final (height, fontSize, padding) = switch (form) {
+      FormFactor.phone => (CategoryTabs.phoneHeight, 16.0, 12.0),
+      FormFactor.pad || FormFactor.window => (48.0, 15.0, 14.0),
+      FormFactor.television => (44.0, 16.0, 16.0),
     };
     _keys.removeWhere(
       (value, _) => !widget.options.any((option) => option.value == value),
@@ -109,112 +98,63 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
         : _bridgeJump && duration != Duration.zero
         ? PageMotion.nonlinearDuration
         : Duration.zero;
-    final showAll = switch (widget.onShowAll) {
-      final onShowAll? when _overflows => Padding(
-        padding: EdgeInsets.only(right: television ? 10 : 0),
-        child: Builder(
-          builder: (anchor) => BarButton(
-            icon: Icons.grid_view_rounded,
-            appearance: television
-                ? BarAppearance.standard
-                : BarAppearance.plain,
-            tooltip: tr('全部分类'),
-            onPressed: () => onShowAll(anchor),
-          ),
-        ),
-      ),
-      _ => null,
-    };
     return SizedBox(
       height: height,
       child: Row(
         children: [
-          if (television) ?showAll,
           Expanded(
             child: Stack(
               children: [
-                NotificationListener<ScrollMetricsNotification>(
-                  onNotification: _metricsChanged,
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.only(
-                      left: (widget.startInset - padding).clamp(
-                        0.0,
-                        double.infinity,
-                      ),
-                      right: television ? 0 : 4,
+                SingleChildScrollView(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.only(
+                    left: (widget.startInset - padding).clamp(
+                      0.0,
+                      double.infinity,
                     ),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: selected.toDouble()),
-                      duration: slide,
-                      curve: Motion.standard,
-                      builder: (context, index, child) => CustomPaint(
-                        key: _row,
-                        foregroundPainter: form == FormFactor.window
-                            ? null
-                            : _TabUnderline(
-                                pager: index == selected ? widget.pager : null,
-                                row: _row,
-                                tabs: tabKeys,
-                                index: index,
-                                padding: padding,
-                                color: colors.primary,
-                              ),
-                        child: child,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (index, option) in widget.options.indexed)
-                            KeyedSubtree(
-                              key: tabKeys[index],
-                              child: _Tab(
-                                label: option.label,
-                                selected: option.value == widget.selected,
-                                duration: duration,
-                                fontSize: fontSize,
-                                padding: padding,
-                                onTap: () => widget.onSelected(option.value),
-                              ),
+                    right: television ? 0 : 4,
+                  ),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: selected.toDouble()),
+                    duration: slide,
+                    curve: Motion.standard,
+                    builder: (context, index, child) => CustomPaint(
+                      key: _row,
+                      foregroundPainter: form == FormFactor.window
+                          ? null
+                          : _TabUnderline(
+                              pager: index == selected ? widget.pager : null,
+                              row: _row,
+                              tabs: tabKeys,
+                              index: index,
+                              padding: padding,
+                              color: colors.primary,
                             ),
-                        ],
-                      ),
+                      child: child,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (index, option) in widget.options.indexed)
+                          KeyedSubtree(
+                            key: tabKeys[index],
+                            child: _Tab(
+                              label: option.label,
+                              selected: option.value == widget.selected,
+                              duration: duration,
+                              fontSize: fontSize,
+                              padding: padding,
+                              onTap: () => widget.onSelected(option.value),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-                if (_overflows)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: fade,
-                    child: IgnorePointer(
-                      child: ListenableBuilder(
-                        listenable: _scroll,
-                        builder: (context, child) =>
-                            _scroll.hasClients &&
-                                _scroll.position.hasContentDimensions &&
-                                _scroll.position.extentAfter <= 0
-                            ? const SizedBox.shrink()
-                            : child!,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                colors.surface.withValues(alpha: 0),
-                                colors.surface,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
-          if (!television) ?showAll,
         ],
       ),
     );

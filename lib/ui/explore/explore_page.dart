@@ -7,6 +7,7 @@ import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
 import '../../explore_feed.dart';
+import '../../header_preferences.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
@@ -21,6 +22,7 @@ import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/follow_button.dart';
+import '../widgets/frosted_header.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
 import '../widgets/pull_refresh.dart';
@@ -39,6 +41,8 @@ class ExplorePage extends StatefulWidget {
 }
 
 class ExplorePageState extends State<ExplorePage> {
+  static const _phoneHeaderHeight =
+      PageHeader.phoneHeight + CategoryTabs.phoneHeight;
   ExploreFeed? _explore;
   final _scroll = ScrollController();
   final _search = TextEditingController();
@@ -134,25 +138,6 @@ class ExplorePageState extends State<ExplorePage> {
     return english == null ? name : '$name · $english';
   }
 
-  Future<void> _pickCategory(BuildContext anchor) async {
-    final explore = _explore!;
-    final value = await showChoicePanel<String>(
-      context: anchor,
-      title: tr('全部分类'),
-      options: [
-        for (final tab in explore.tabs)
-          ChoiceOption(
-            tab.id,
-            _tabName(tab),
-            translate: contentTranslation.active.value ? _tabName(tab) : null,
-          ),
-      ],
-      selected: explore.tab.id,
-      grid: ChoiceGrid.categories,
-    );
-    if (value != null) explore.select(value);
-  }
-
   void _searchSubmitted(SourceSite source, String query) {
     if (query.trim().isEmpty) return;
     _search.clear();
@@ -231,7 +216,6 @@ class ExplorePageState extends State<ExplorePage> {
             selected: explore.tab.id,
             pager: _swipes(form) ? _pagerFor(explore) : null,
             onSelected: _selectTab,
-            onShowAll: _pickCategory,
           ),
         ),
       );
@@ -278,27 +262,35 @@ class ExplorePageState extends State<ExplorePage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      top: CategoryTabs.phoneHeight,
-                    ),
-                    child: _pagerView(explore, inset, tabs),
-                  ),
+                  _pagerView(explore, inset, tabs),
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: SlideOnScroll(
-                      distance: -PageHeader.phoneHeight,
-                      child: RepaintBoundary(
-                        child: ColoredBox(
-                          color: Theme.of(context).scaffoldBackgroundColor,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [sourceBar, tabs],
+                    child: ListenableBuilder(
+                      listenable: widget.store,
+                      builder: (context, _) {
+                        final headerPrefs = widget.store.headerPreferences;
+                        final header = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [sourceBar, tabs],
+                        );
+                        if (headerPrefs.style == HeaderStyle.frostedGradient) {
+                          return FrostedPageHeader(
+                            opacity: headerPrefs.opacity,
+                            child: header,
+                          );
+                        }
+                        return SlideOnScroll(
+                          distance: -PageHeader.phoneHeight,
+                          child: RepaintBoundary(
+                            child: ColoredBox(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              child: header,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -507,7 +499,7 @@ class ExplorePageState extends State<ExplorePage> {
         status: phone
             ? Padding(
                 key: status.key,
-                padding: const EdgeInsets.only(top: PageHeader.phoneHeight),
+                padding: const EdgeInsets.only(top: _phoneHeaderHeight),
                 child: status,
               )
             : status,
@@ -587,9 +579,7 @@ class ExplorePageState extends State<ExplorePage> {
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         if (phone)
-          const SliverToBoxAdapter(
-            child: SizedBox(height: PageHeader.phoneHeight),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: _phoneHeaderHeight)),
         if (television)
           SliverPadding(
             padding: const EdgeInsets.only(top: 8),
@@ -640,7 +630,7 @@ class ExplorePageState extends State<ExplorePage> {
               ? scroll
               : PullRefresh(
                   key: refreshKey,
-                  edgeOffset: phone ? PageHeader.phoneHeight : 0,
+                  edgeOffset: phone ? _phoneHeaderHeight : 0,
                   onRefresh: explore.refresh,
                   child: scroll,
                 ),
@@ -648,7 +638,7 @@ class ExplorePageState extends State<ExplorePage> {
         Positioned(
           left: 0,
           right: 0,
-          top: phone ? PageHeader.phoneHeight : 0,
+          top: phone ? _phoneHeaderHeight : 0,
           child: SlideOnScroll(
             distance: -PageHeader.phoneHeight,
             child: IgnorePointer(

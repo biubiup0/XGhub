@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../dock_preferences.dart';
+import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import 'dock_glass.dart';
 import 'dock_motion.dart';
@@ -21,10 +22,9 @@ class NavigationDock extends StatefulWidget {
   });
 
   static double _barHeight(BuildContext context) =>
-      64.0 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0.0, 3.6);
-  static const _bottomGap = 10.0;
-  static const _floatingItemWidth = 76.5;
-  static const _floatingSideGap = 24.0;
+      56.0 + (MediaQuery.textScalerOf(context).scale(11) - 11).clamp(0.0, 3.3);
+  static const _bottomGap = 0.0;
+  static const _floatingSideGap = 12.0;
   static const _classicHeight = 72.0;
 
   static double extentOf(
@@ -100,7 +100,10 @@ class _NavigationDockState extends State<NavigationDock>
     } else if (widget.preferences.style == DockStyle.floating &&
         _pointer == null &&
         widget.selectedIndex != oldWidget.selectedIndex) {
-      _moveLens(widget.selectedIndex.toDouble());
+      // 选中态现在只靠图标/文字颜色表达，没有滑块；如果还让弹簧从旧
+      // 位置慢慢追过去，会在切换页面时白跑一段动画。直接落位，颜色
+      // 自身的 150ms 过渡已经足够柔和。
+      _jump(widget.selectedIndex);
     }
   }
 
@@ -247,8 +250,21 @@ class _NavigationDockState extends State<NavigationDock>
         media.highContrast || (frosted && !TickerMode.valuesOf(context).enabled)
         ? 1.0
         : widget.preferences.opacity;
+    final secondary = HgPalette.secondaryText(colors.brightness);
     final bar = Theme(
-      data: theme.copyWith(splashFactory: NoSplash.splashFactory),
+      data: theme.copyWith(
+        splashFactory: NoSplash.splashFactory,
+        navigationBarTheme: theme.navigationBarTheme.copyWith(
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              size: 22,
+              color: states.contains(WidgetState.selected)
+                  ? colors.primary
+                  : secondary,
+            ),
+          ),
+        ),
+      ),
       child: NavigationBar(
         height: NavigationDock._classicHeight,
         indicatorColor: Colors.transparent,
@@ -257,11 +273,11 @@ class _NavigationDockState extends State<NavigationDock>
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return theme.textTheme.labelMedium?.copyWith(
-            fontSize: 12,
-            height: 1.33,
-            letterSpacing: .5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? colors.onSurface : colors.onSurfaceVariant,
+            fontSize: 11,
+            height: 1.2,
+            letterSpacing: .2,
+            fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+            color: selected ? colors.primary : secondary,
           );
         }),
         selectedIndex: widget.selectedIndex,
@@ -349,7 +365,7 @@ class _NavigationDockState extends State<NavigationDock>
         child: Center(
           heightFactor: 1,
           child: SizedBox(
-            width: count * NavigationDock._floatingItemWidth + 2 * _inset,
+            width: double.infinity,
             height: barHeight,
             child: dockBox,
           ),
@@ -384,9 +400,11 @@ class _DockButtonState extends State<_DockButton> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final item = widget.item;
+    final contrast = MediaQuery.highContrastOf(context);
+    final secondary = HgPalette.secondaryText(colors.brightness);
     final color = widget.active
-        ? Color.lerp(colors.onSurface, colors.primary, .64)!
-        : Color.lerp(colors.onSurface, colors.onSurfaceVariant, .46)!;
+        ? (contrast ? colors.onSurface : colors.primary)
+        : (contrast ? colors.onSurfaceVariant : secondary);
     final duration = Motion.of(context, Motion.short);
     return Semantics(
       button: true,
@@ -425,7 +443,7 @@ class _DockButtonState extends State<_DockButton> {
                 duration: duration,
                 tween: ColorTween(end: color),
                 builder: (context, value, child) => IconTheme(
-                  data: IconThemeData(color: value, size: 24),
+                  data: IconThemeData(color: value, size: 22),
                   child: child!,
                 ),
                 child: widget.active
@@ -438,9 +456,11 @@ class _DockButtonState extends State<_DockButton> {
                   curve: PageMotion.nonlinearCurve,
                   style: Theme.of(context).textTheme.labelSmall!.copyWith(
                     color: color,
+                    fontSize: 11,
+                    height: 1.2,
                     fontWeight: widget.active
-                        ? FontWeight.w600
-                        : FontWeight.w500,
+                        ? FontWeight.w500
+                        : FontWeight.w400,
                   ),
                   child: Text(
                     item.label,

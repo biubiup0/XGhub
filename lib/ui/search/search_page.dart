@@ -88,8 +88,7 @@ class _SearchPageState extends State<SearchPage> {
   void _loadResults(String query, String category) {
     _results?.dispose();
     final results = _results = DramaFeed(
-      load: (page, _) =>
-          _catalog.search(query, page: page, category: category),
+      load: (page, _) => _catalog.search(query, page: page, category: category),
     )..addListener(() => setState(() {}));
     unawaited(results.reload());
   }
@@ -133,26 +132,6 @@ class _SearchPageState extends State<SearchPage> {
     return english == null ? name : '$name · $english';
   }
 
-  Future<void> _pickCategory(BuildContext anchor) async {
-    final value = await showChoicePanel<String>(
-      context: anchor,
-      title: tr('全部分类'),
-      options: [
-        for (final tab in _categories)
-          ChoiceOption(
-            tab.id,
-            _categoryName(tab),
-            translate: contentTranslation.active.value
-                ? _categoryName(tab)
-                : null,
-          ),
-      ],
-      selected: _category,
-      grid: ChoiceGrid.categories,
-    );
-    if (value != null) _selectCategory(value);
-  }
-
   Widget? _categoryTabs(BuildContext context) {
     if (_categories.isEmpty) return null;
     final form = AppScope.formFactorOf(context);
@@ -172,7 +151,6 @@ class _SearchPageState extends State<SearchPage> {
           ],
           selected: _category,
           onSelected: _selectCategory,
-          onShowAll: _pickCategory,
         ),
       ),
     );

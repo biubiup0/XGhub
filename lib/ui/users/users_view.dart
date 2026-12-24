@@ -96,7 +96,6 @@ class UsersView extends StatelessWidget {
                 SettingsTile(
                   title: tr('添加用户'),
                   subtitle: full ? tr('最多 {0} 个用户', [maxProfiles]) : null,
-                  icon: Icons.person_add_alt_rounded,
                   enabled: !full,
                   onTap: _edit,
                 ),
@@ -173,31 +172,7 @@ class ProfileTile extends StatelessWidget {
           trailing == null ? 20 : 12,
           4,
         ),
-        horizontalTitleGap: 16,
         autofocus: autofocus,
-        leading: AnimatedContainer(
-          duration: Motion.of(context, Motion.short),
-          curve: Motion.standard,
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: current
-                ? colors.primaryContainer
-                : colors.surfaceContainerHighest,
-            shape: BoxShape.circle,
-          ),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(
-              end: current
-                  ? colors.onPrimaryContainer
-                  : colors.onSurfaceVariant,
-            ),
-            duration: Motion.of(context, Motion.short),
-            curve: Motion.standard,
-            builder: (context, color, _) =>
-                Icon(Icons.person_outline_rounded, size: 22, color: color),
-          ),
-        ),
         title: Row(
           children: [
             Flexible(

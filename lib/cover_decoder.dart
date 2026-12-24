@@ -26,6 +26,7 @@ class CoverDecoder {
     Future<Map<String, dynamic>> Function() prepare, {
     bool force = false,
   }) async {
+    if (Platform.operatingSystem == 'ohos') return original;
     final stat = await File(original).stat();
     if (stat.type != FileSystemEntityType.file || stat.size <= 0) {
       throw AppFailure(tr('海报缓存已失效，请重试'));

@@ -2,7 +2,7 @@ const englishTexts = <String, String>{
   '无法初始化 ExoPlayer': 'Unable to initialize ExoPlayer',
   'ExoPlayer 初始化失败: {0}': 'ExoPlayer failed to initialize: {0}',
   '播放出错': 'Playback error',
-  '小果影视': 'Xiaoguo Video',
+  'XGhub': 'XGhub',
   '无法创建文件': 'Unable to create file',
   '无法申请存储权限': 'Unable to request storage permission',
   '导出失败': 'Export failed',
@@ -1381,7 +1381,8 @@ const englishTexts = <String, String>{
   '液态玻璃': 'Liquid glass',
   '不透明度': 'Opacity',
   '滚动时自动收起底栏': 'Auto-hide bottom bar on scroll',
-  '向下浏览列表时自动隐藏底栏，关闭后始终固定': 'Hide bottom bar when scrolling down; keep fixed when off',
+  '向下浏览列表时自动隐藏底栏，关闭后始终固定':
+      'Hide bottom bar when scrolling down; keep fixed when off',
   '备份底栏设置无效': 'Invalid bottom bar settings in backup',
   '顶栏': 'Top bar',
   '渐变磨砂': 'Frosted gradient',

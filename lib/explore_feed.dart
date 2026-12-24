@@ -33,6 +33,9 @@ class ExploreFeed extends ChangeNotifier {
   DramaFeed? _feed;
   final _feeds = <String, DramaFeed>{};
   final _rankings = <String, Map<String, int>>{};
+  final _coverQueue = <Drama>[];
+  final _coverQueued = <String>{};
+  int _coverRunning = 0;
   Object? _storeSignature;
   List<CatalogCategory>? _tabsCache;
   int _tabsRevision = -1;
@@ -144,6 +147,8 @@ class ExploreFeed extends ChangeNotifier {
   void _open() {
     final id = store.source;
     if (id == _catalog?.source.id) return;
+    _coverQueue.clear();
+    _coverQueued.clear();
     unawaited(repository.cancelCatalog());
     unawaited(repository.cancelRecommendations());
     _dropFeeds();
@@ -182,6 +187,7 @@ class ExploreFeed extends ChangeNotifier {
     final feed = _feed = kept ?? _create(tab);
     if (feed.items.isEmpty && !feed.loading) unawaited(feed.reload());
     _prefetch();
+    _preloadCovers(feed.items);
     _notify(structural: true);
   }
 
@@ -222,8 +228,43 @@ class ExploreFeed extends ChangeNotifier {
   }
 
   void _feedChanged(DramaFeed changed) {
-    if (identical(changed, _feed)) _prefetch();
+    if (identical(changed, _feed)) {
+      _prefetch();
+      _preloadCovers(changed.items);
+    }
     _notify();
+  }
+
+  // Warm the cover cache for the whole loaded page rather than only the
+  // cards currently painted. The queue is small enough not to compete with
+  // the visible cards, and a cover loaded here is returned synchronously by
+  // the repository when its widget is eventually built.
+  void _preloadCovers(Iterable<Drama> items) {
+    for (final drama in items) {
+      if (drama.id.isEmpty || drama.cover.isEmpty) continue;
+      if (!_coverQueued.add('${drama.id}\u0000${drama.cover}')) continue;
+      _coverQueue.add(drama);
+    }
+    _drainCovers();
+  }
+
+  void _drainCovers() {
+    while (_coverRunning < 3 && _coverQueue.isNotEmpty) {
+      final drama = _coverQueue.removeAt(0);
+      _coverRunning++;
+      unawaited(_preloadCover(drama));
+    }
+  }
+
+  Future<void> _preloadCover(Drama drama) async {
+    try {
+      await repository.cover(drama);
+    } catch (_) {
+      // The visible card keeps its normal retry route.
+    } finally {
+      _coverRunning--;
+      if (!_disposed) _drainCovers();
+    }
   }
 
   void _prefetch() {

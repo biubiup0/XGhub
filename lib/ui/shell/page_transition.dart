@@ -115,11 +115,16 @@ class _AnimatedPageStackState extends State<AnimatedPageStack>
         _incoming = _outgoing = null;
         _controller.value = 1;
         return;
-      case PageAnimation.fadeSlide when widget.fullWidthSlide:
+      case PageAnimation.fadeSlide:
+        // 改回真正的左右滑动：旧、新页面一起平移，不再给整页做透明度
+        // 混合。整页 Opacity 要额外保存/混合一层全屏纹理，在 OHOS 上
+        // 会拖慢转场；纯 Transform 只会复用页面自己的 RepaintBoundary。
         _retargetSlide(oldWidget.index, next);
         _controller.duration = PageMotion.entranceDuration;
-      case PageAnimation.fadeSlide || PageAnimation.fade:
-        _incoming = _outgoing = null;
+      case PageAnimation.fade:
+        // 淡入淡出仍保留旧页在下面，避免切换时先闪一下空白背景。
+        _incoming = null;
+        _outgoing = _Motion(oldWidget.index, 0, 0);
         _controller.duration = widget.keepAlive
             ? PageMotion.entranceDuration
             : const Duration(milliseconds: 200);
@@ -226,13 +231,17 @@ class _PageSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     return Offstage(
       offstage: !visible,
-      child: TickerMode(
-        enabled: active,
-        child: ExcludeFocus(
-          excluding: !active,
-          child: ExcludeSemantics(
+      // 每个 Tab 单独缓存一层：淡入和滑动只重新合成，不必把整页
+      // （海报网格、顶部玻璃等）每帧重新栅格化。
+      child: RepaintBoundary(
+        child: TickerMode(
+          enabled: active,
+          child: ExcludeFocus(
             excluding: !active,
-            child: IgnorePointer(ignoring: !active, child: child),
+            child: ExcludeSemantics(
+              excluding: !active,
+              child: IgnorePointer(ignoring: !active, child: child),
+            ),
           ),
         ),
       ),
@@ -276,15 +285,18 @@ class _SlotTransition extends AnimatedWidget {
         dx = (1 - t) * distance * direction;
       }
     }
-    return Opacity(
-      opacity: opacity,
-      child: Transform.translate(
-        offset: Offset(dx, 0),
-        child: FractionalTranslation(
-          translation: Offset(fraction, 0),
-          child: child,
-        ),
-      ),
-    );
+    if (opacity >= .999 && dx == 0 && fraction == 0) return child;
+    Widget content = child;
+    if (fraction != 0) {
+      content = FractionalTranslation(
+        translation: Offset(fraction, 0),
+        child: content,
+      );
+    }
+    if (dx != 0) {
+      content = Transform.translate(offset: Offset(dx, 0), child: content);
+    }
+    if (opacity < .999) content = Opacity(opacity: opacity, child: content);
+    return content;
   }
 }
