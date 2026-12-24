@@ -101,31 +101,23 @@ class UsersView extends StatelessWidget {
                 ),
             ],
           ),
-          SettingsCard(
-            children: [
-              SwitchTile(
-                title: tr('启动时需要登录'),
-                subtitle: admin ? tr('打开应用时先选择并验证用户') : adminOnly,
-                value: store.forceLogin,
-                onChanged: admin
-                    ? (value) =>
-                          saveSetting(context, () => store.setForceLogin(value))
-                    : null,
-              ),
-              if (store.profile.protected)
+          if (store.profile.protected)
+            SettingsCard(
+              children: [
                 SettingsTile(
                   title: tr('锁定当前用户'),
                   subtitle: tr('返回登录页，再次进入需输密码'),
                   trailing: const Icon(Icons.lock_outline_rounded),
                   onTap: store.lock,
                 ),
-            ],
-          ),
+              ],
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               [
                 tr('各用户追剧与历史独立保存，下载文件本机共享。'),
+                tr('打开应用默认进入第一位普通用户，切换用户请回到「我的」。'),
                 if (admin && profiles.length > 1 && !adminProtected)
                   tr('管理员未设密码，其他用户可直接切回。'),
               ].join('\n'),

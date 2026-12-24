@@ -264,10 +264,11 @@ class LocalStore extends ChangeNotifier {
     if (!_profiles.any((profile) => profile.id == _current)) {
       _current = _profiles.firstWhere((profile) => profile.admin).id;
     }
+    _current =
+        _profiles.where((profile) => !profile.admin).firstOrNull?.id ??
+        _current;
     _configurationError = null;
-    _locked =
-        (forceLogin && profile.protected) ||
-        (_forceLogin == true && _profiles.length > 1);
+    _locked = false;
     await _loadUser();
   }
 
@@ -1088,9 +1089,8 @@ class LocalStore extends ChangeNotifier {
       : Future.value();
   Future<void> setLanguage(String value) =>
       _languages.contains(value) ? _setting('language', value) : Future.value();
-  Future<void> setThemeColor(ThemeColor value) => _queue(
-        () => _saveSettings({..._settings, 'themeColor': value.name}),
-      );
+  Future<void> setThemeColor(ThemeColor value) =>
+      _queue(() => _saveSettings({..._settings, 'themeColor': value.name}));
   Future<void> setDesktopSidebar(bool value) => _queue(() async {
     await preferences.setBool('desktopSidebar', value);
     _notify();
@@ -1587,8 +1587,7 @@ class LocalStore extends ChangeNotifier {
           if (!_sameDrama(merged, favorite)) {
             (favorites ??= Map.of(_favorites))[drama.id] = merged;
           }
-          final previousState =
-              states?[drama.id] ?? _followStates[drama.id]!;
+          final previousState = states?[drama.id] ?? _followStates[drama.id]!;
           final nextState = previousState.observe(merged);
           if (!_sameFollowState(nextState, previousState)) {
             (states ??= Map.of(_followStates))[drama.id] = nextState;

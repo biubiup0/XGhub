@@ -63,13 +63,14 @@ void main() {
 
       final restarted = await restartStore(store);
       expect(restarted.locked, isFalse);
+      expect(restarted.profile.id, visitor.id);
       expect(restarted.profiles, hasLength(2));
 
+      await restarted.switchProfile('default');
       await restarted.setForceLogin(true);
       final prompted = await restartStore(restarted);
-      expect(prompted.locked, isTrue);
-      await prompted.switchProfile(visitor.id);
       expect(prompted.locked, isFalse);
+      expect(prompted.profile.id, visitor.id);
 
       await prompted.switchProfile('default');
       await prompted.saveProfile(
@@ -120,23 +121,31 @@ void main() {
       expect(store.favorites.single.id, hongguo.id);
     });
 
-    test('a protected administrator is locked after restart', () async {
-      final store = await _withVisitor();
-      expect(store.forceLogin, isTrue);
+    test(
+      'a restart enters the first regular user without a login prompt',
+      () async {
+        final store = await _withVisitor();
+        expect(store.forceLogin, isTrue);
 
-      final restarted = await restartStore(store);
-      expect(restarted.locked, isTrue);
-      expect(restarted.sources, isEmpty);
-      expect(restarted.canDownload, isFalse);
-      await restarted.switchProfile('default', pin: 'abcdef12');
-      expect(restarted.canDownload, isTrue);
-      await restarted.setForceLogin(false);
+        final restarted = await restartStore(store);
+        final visitor = restarted.profiles.firstWhere(
+          (profile) => !profile.admin,
+        );
+        expect(restarted.locked, isFalse);
+        expect(restarted.profile.id, visitor.id);
+        expect(restarted.canDownload, isFalse);
+        await restarted.switchProfile('default', pin: 'abcdef12');
+        expect(restarted.canDownload, isTrue);
+        await restarted.setForceLogin(false);
 
-      final unlocked = await restartStore(restarted);
-      expect(unlocked.locked, isFalse);
-      unlocked.lock();
-      expect(unlocked.locked, isTrue);
-    });
+        final afterRestart = await restartStore(restarted);
+        expect(afterRestart.locked, isFalse);
+        expect(afterRestart.profile.id, visitor.id);
+        await afterRestart.switchProfile('default', pin: 'abcdef12');
+        afterRestart.lock();
+        expect(afterRestart.locked, isTrue);
+      },
+    );
 
     test('repeated wrong passwords pause further attempts', () async {
       final store = await _withVisitor();
@@ -180,7 +189,11 @@ void main() {
       await store.setForceLogin(false);
       await store.switchProfile(child.id);
       final restarted = await restartStore(store);
-      expect(restarted.profile.id, child.id);
+      expect(
+        restarted.profile.id,
+        restarted.profiles.firstWhere((profile) => !profile.admin).id,
+      );
+      await restarted.switchProfile(child.id);
       expect(restarted.canBrowse, isFalse);
 
       expect(

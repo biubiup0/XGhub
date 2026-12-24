@@ -1190,6 +1190,8 @@ const englishTexts = <String, String>{
   '返回登录页，再次进入需输密码': 'Returns to sign-in; password required to re-enter',
   '各用户追剧与历史独立保存，下载文件本机共享。':
       'Follows and history are saved per user; downloads are shared on this device.',
+  '打开应用默认进入第一位普通用户，切换用户请回到「我的」。':
+      'The first regular user is selected on launch. To switch users, return to Mine.',
   '管理员未设密码，其他用户可直接切回。':
       'No admin password set; other users can switch back directly.',
   '有密码': 'Has password',
