@@ -808,6 +808,9 @@ func nativeDecodeCoverWith(data []byte, decrypts []CoverDecrypt) []byte {
 			return image
 		}
 	}
+	if image, ok := nativeDecodeTextXORCover(data); ok {
+		return image
+	}
 	if image, ok := nativeDecodeSingleByteXORCover(data); ok {
 		return image
 	}
@@ -1032,6 +1035,22 @@ func nativeDecodeSingleByteXORCover(data []byte) ([]byte, bool) {
 		plain[index] = payload[index] ^ key
 	}
 	return plain, true
+}
+
+func nativeDecodeTextXORCover(data []byte) ([]byte, bool) {
+	if len(data) < 16 {
+		return nil, false
+	}
+	mask := data[0] ^ 'd'
+	for index, char := range []byte("data:image/") {
+		if data[index]^mask != char {
+			return nil, false
+		}
+	}
+	return nativeDecodeDeclaredTextXOR(data, &CoverDecrypt{
+		Type:     "text-xor",
+		keyBytes: []byte{mask},
+	})
 }
 
 func nativeIsCoverImage(data []byte) bool {

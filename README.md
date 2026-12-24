@@ -38,6 +38,7 @@
 
 - 增加当前页封面的后台预加载队列（3 并发），滚动到下方时封面已经缓存。
 - 修复鸿蒙上 HEIC 封面一直灰屏的问题：OHOS 上不再调用没有插件实现的 FFmpegKit 转换封面，直接交给 HarmonyOS Flutter 的图片解码器。见 [cover_decoder.dart](lib/cover_decoder.dart) 和 [explore_feed.dart](lib/explore_feed.dart)。
+- 自动识别单字节 XOR 的文本封面：笔盒等站源的 `.txt` 封面（前 4096 字节 XOR → `data:image/…;base64,…`）可直接在发现页加载，不依赖模块声明 `coverDecrypt`。
 
 ### 站源模块
 
