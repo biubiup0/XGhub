@@ -93,9 +93,10 @@ class _PasswordDialogState extends State<_PasswordDialog>
           enabled: !_busy,
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
-            labelText: tr('密码'),
+            hintText: tr('密码'),
             helperText: widget.helper,
             errorText: _error,
+            contentPadding: const EdgeInsets.fromLTRB(14, 20, 14, 18),
           ),
         ),
       ),
