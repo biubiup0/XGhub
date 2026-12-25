@@ -70,10 +70,7 @@ dev_dependencies:
 
 dependency_overrides:
   media_kit:
-    git:
-      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git
-      ref: 1.2.6-ohos-1.0.0
-      path: media_kit
+    path: packages/media_kit
   media_kit_video:
     git:
       url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git

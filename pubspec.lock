@@ -416,11 +416,9 @@ packages:
   media_kit:
     dependency: "direct main"
     description:
-      path: media_kit
-      ref: "1.2.6-ohos-1.0.0"
-      resolved-ref: "942d4042d2695deec78e9587a041b522aeaeb1c2"
-      url: "https://gitcode.com/CPF-Flutter/fluttertpc_flutter_media_kit.git"
-    source: git
+      path: "packages/media_kit"
+      relative: true
+    source: path
     version: "1.2.6"
   media_kit_libs_android_video:
     dependency: transitive
