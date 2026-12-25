@@ -446,6 +446,10 @@ class NativePlayer extends PlatformPlayer {
             // 只有在暂停状态下才初始化音频输出
             print('NativePlayer.play: Ensuring audio output is initialized for HarmonyOS (was paused), handle=$handle');
 
+            await _setPropertyString('ao', 'null');
+            await _waitForAudioOutputState('null', handle, timeout: const Duration(milliseconds: 200));
+            print('NativePlayer.play: Audio queue cleared before resuming for HarmonyOS, handle=$handle');
+
             // 检查并确保音频输出为opensles
             await _ensureAudioOutputReady(handle);
 

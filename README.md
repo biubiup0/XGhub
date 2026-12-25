@@ -38,6 +38,7 @@
 - 修复播放中跳到微信通知再回来时播放按钮不响应：切换播放/暂停改为以暂停意图为准，加载期间也接受播放请求，并在 `player.open` 完成后按最新意图校正；不会再等十几秒才能继续播放。
 - 修复播放中跳到微信通知再回来卡住、闪退：系统 appfreeze 显示主线程在 `mpv_set_property_string` 阻塞 6 秒（surface 变化后 OHOS 视频控制器同步设置 `vo`/`wid`）。将 `media_kit` vendored 到 `packages/media_kit`，把 `setProperty` 改为 `mpv_set_property_async` 异步路径，避免主线程被阻塞触发 THREAD_BLOCK_6S。
 - 修复长时暂停后点播放不动：media_kit OHOS `play()` 在修改 `state.playing` 后才读取 `wasPlaying`，永远跳过音频输出恢复分支。改为修改状态前捕获 `wasPlaying`，恢复时重新初始化 `ao=opensles`。
+- 长时暂停后仍会卡 20 秒再恢复：恢复前现在完整清理音频队列（`ao=null` → 等 null → `ao=opensles` → 等就绪）再取消暂停；已用 70 秒后台真机验证，日志出现 `Audio queue cleared before resuming`，未再出现停滞检测。
 - 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅、底栏显示历史等选项。
 
 ### 发现页封面
