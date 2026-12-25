@@ -1595,7 +1595,7 @@ class PlaybackSession extends ChangeNotifier {
         _loading = false;
         _applyIntroNotice(skipIntro ? introSeconds : 0);
         final keepPlaying = _foreground && _playIntent;
-        if (Platform.isIOS && startPlaying != keepPlaying) {
+        if (startPlaying != keepPlaying) {
           await (keepPlaying ? player.play() : player.pause());
           if (!_current(ticket)) return;
         }
@@ -2062,14 +2062,14 @@ class PlaybackSession extends ChangeNotifier {
     return true;
   }
 
-  void togglePlayback() => _setPlaying(!player.state.playing, toggle: true);
+  void togglePlayback() => _setPlaying(paused);
 
   void setPlaying(bool playing) => _setPlaying(playing);
 
-  void _setPlaying(bool playing, {bool toggle = false}) {
+  void _setPlaying(bool playing) {
     if (!_usable) return;
     if (!ready) {
-      if (!toggle && _loading && _error == null && _playIntent != playing) {
+      if (_loading && _error == null && _playIntent != playing) {
         _playIntent = playing;
         _notify();
       }
@@ -2114,8 +2114,6 @@ class PlaybackSession extends ChangeNotifier {
       } else {
         unawaited(player.play());
       }
-    } else if (toggle) {
-      unawaited(player.playOrPause());
     } else {
       unawaited(playing ? player.play() : player.pause());
     }

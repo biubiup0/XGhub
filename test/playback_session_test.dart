@@ -79,6 +79,20 @@ class _PlaybackRepository extends FakeRepository {
 
 final _show = drama('show', title: '测试剧');
 
+class _GatedPlaybackRepository extends _PlaybackRepository {
+  final gate = Completer<void>();
+
+  @override
+  Future<PlaybackPlan> resolve(
+    Drama drama,
+    Episode episode, {
+    int quality = 0,
+  }) async {
+    await gate.future;
+    return super.resolve(drama, episode, quality: quality);
+  }
+}
+
 class _SlowDisposalPlayer extends FakePlayer {
   final readyToDispose = Completer<void>();
 
@@ -718,6 +732,38 @@ void main() {
       expect(states, [true, false, true, false, true]);
     },
   );
+
+  test('tapping play while loading keeps the play intent for the opener', () async {
+    final repository = _GatedPlaybackRepository();
+    final store = await openStore();
+    final (session, player) = await _open(repository, store);
+
+    expect(session.loading, isTrue);
+    session.setForeground(false);
+    session.setForeground(true);
+    session.togglePlayback();
+    expect(session.paused, isFalse);
+
+    repository.gate.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await pumpEventQueue();
+    expect(session.loading, isFalse);
+    expect(player.state.playing, isTrue);
+  });
+
+  test('tapping play after background uses paused intent instead of player state', () async {
+    final repository = _PlaybackRepository();
+    final store = await openStore();
+    final (session, player) = await _open(repository, store);
+
+    session.setForeground(false);
+    expect(session.paused, isTrue);
+    player.state = player.state.copyWith(playing: true);
+    session.togglePlayback();
+    await pumpEventQueue();
+    expect(session.paused, isFalse);
+    expect(player.state.playing, isTrue);
+  });
 
   test(
     'seamless queue player uses decrypted url and auto-transitions without reopen',
