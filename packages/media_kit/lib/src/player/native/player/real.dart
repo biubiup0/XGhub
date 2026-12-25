@@ -422,6 +422,7 @@ class NativePlayer extends PlatformPlayer {
       await waitForPlayerInitialization;
       await waitForVideoControllerInitializationIfAttached;
 
+      final wasPlaying = state.playing;
       state = state.copyWith(playing: true);
       if (!playingController.isClosed) {
         playingController.add(true);
@@ -440,7 +441,6 @@ class NativePlayer extends PlatformPlayer {
       if (Platform.isOhos) {
         try {
           final handle = await this.handle;
-          final wasPlaying = state.playing;
 
           if (!wasPlaying) {
             // 只有在暂停状态下才初始化音频输出
