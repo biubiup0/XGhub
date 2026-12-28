@@ -7,6 +7,7 @@ import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../core_bridge.dart';
 import '../../drama_feed.dart';
+import '../../drama_series.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../../source_catalog.dart';
@@ -257,7 +258,8 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  void _open(Drama drama) => openDramaDetail(context, widget.store, drama);
+  void _open(Drama drama, {List<DramaSeason> seasonHints = const []}) =>
+      openDramaDetail(context, widget.store, drama, seasonHints: seasonHints);
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +380,8 @@ class _SearchPageState extends State<SearchPage> {
         : AppScope.formFactorOf(context) == FormFactor.phone
         ? 16.0
         : 24.0;
+    final series = groupDramaSeries(results.items);
+    final seriesById = {for (final group in series) group.drama.id: group};
     return ListenableBuilder(
       key: ValueKey(('results', _submitted, _category)),
       listenable: widget.store,
@@ -394,10 +398,21 @@ class _SearchPageState extends State<SearchPage> {
                 0,
               ),
               sliver: DramaSliverGrid(
-                items: results.items,
-                watchedOf: (drama) => widget.store.watched(drama.id) != null,
+                items: [for (final group in series) group.drama],
+                watchedOf: (drama) {
+                  final group = seriesById[drama.id];
+                  if (group == null) {
+                    return widget.store.watched(drama.id) != null;
+                  }
+                  return group.members.any(
+                    (member) => widget.store.watched(member.id) != null,
+                  );
+                },
                 autofocus: television,
-                onOpen: _open,
+                onOpen: (drama) => _open(
+                  drama,
+                  seasonHints: seriesById[drama.id]?.seasons ?? const [],
+                ),
                 onMore: (drama) => quickFollow(context, widget.store, drama),
               ),
             ),
@@ -453,76 +468,160 @@ class _SearchPageState extends State<SearchPage> {
     return ListenableBuilder(
       key: ValueKey(('global-results', _submitted, _globalResults.length)),
       listenable: widget.store,
-      builder: (context, _) => CustomScrollView(
-        dragStartBehavior: AppScope.dragStartOf(context),
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(inset, television ? 16 : 8, inset, 4),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                tr('已搜索 {0} 个站源 · 找到 {1} 个结果', [_globalResults.length, total]),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+      builder: (context, _) {
+        final buckets = <String, _GlobalSeriesBucket>{};
+        for (final source in _globalResults) {
+          for (final group in groupDramaSeries(source.items)) {
+            final bucket = buckets.putIfAbsent(
+              group.key,
+              () => _GlobalSeriesBucket(group.title),
+            );
+            bucket.variants.add(_GlobalSeriesVariant(source.site.name, group));
+          }
+        }
+        final series = [
+          for (final bucket in buckets.values)
+            _GlobalSeries(
+              drama: bucket.variants.first.group.drama.copyWith(
+                title: bucket.title,
+              ),
+              variants: List.unmodifiable(bucket.variants),
+            ),
+        ];
+        final byId = {for (final item in series) item.drama.id: item};
+        return CustomScrollView(
+          dragStartBehavior: AppScope.dragStartOf(context),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                television ? 16 : 8,
+                inset,
+                4,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  tr('已搜索 {0} 个站源 · 找到 {1} 个结果', [
+                    _globalResults.length,
+                    total,
+                  ]),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
-          ),
-          for (final group in _globalResults) ...[
-            if (group.error.isNotEmpty)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    tr('{0}：{1}', [group.site.name, group.error]),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+            for (final source in _globalResults)
+              if (source.error.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      tr('{0}：{1}', [source.site.name, source.error]),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            if (group.items.isNotEmpty) ...[
+            if (series.isNotEmpty)
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, 14, inset, 2),
-                sliver: SliverToBoxAdapter(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          group.site.name,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text(
-                        tr('{0} 条', [group.items.length]),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: inset),
+                padding: EdgeInsets.fromLTRB(inset, 10, inset, 0),
                 sliver: DramaSliverGrid(
-                  items: group.items,
-                  watchedOf: (drama) => widget.store.watched(drama.id) != null,
+                  items: [for (final item in series) item.drama],
+                  watchedOf: (drama) {
+                    final entry = byId[drama.id];
+                    if (entry == null) {
+                      return widget.store.watched(drama.id) != null;
+                    }
+                    return entry.variants.any(
+                      (variant) => variant.group.members.any(
+                        (member) => widget.store.watched(member.id) != null,
+                      ),
+                    );
+                  },
                   autofocus: television,
-                  onOpen: _open,
+                  onOpen: (drama) {
+                    final entry = byId[drama.id];
+                    if (entry != null) {
+                      unawaited(_openGlobalSeries(context, entry));
+                    }
+                  },
                   onMore: (drama) => quickFollow(context, widget.store, drama),
                 ),
               ),
-            ],
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                8,
+                inset,
+                television ? 27 : 16,
+              ),
+              sliver: const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ),
           ],
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(inset, 8, inset, television ? 27 : 16),
-            sliver: const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
+
+  Future<void> _openGlobalSeries(
+    BuildContext context,
+    _GlobalSeries series,
+  ) async {
+    final variants = series.variants;
+    if (variants.length == 1) {
+      final group = variants.single.group;
+      _open(series.drama, seasonHints: group.seasons);
+      return;
+    }
+    final options = <ChoiceOption<_GlobalSeriesChoice>>[];
+    for (final variant in variants) {
+      final group = variant.group;
+      if (group.seasons.isNotEmpty) {
+        for (final season in group.seasons) {
+          options.add(
+            ChoiceOption(
+              _GlobalSeriesChoice(season.drama, group.seasons),
+              _seriesChoiceLabel(variant.sourceName, season.number),
+            ),
+          );
+        }
+      } else {
+        final number = dramaSeriesSeasonNumber(group.drama.title);
+        options.add(
+          ChoiceOption(
+            _GlobalSeriesChoice(group.drama, const []),
+            number == null
+                ? variant.sourceName
+                : _seriesChoiceLabel(variant.sourceName, number),
+          ),
+        );
+      }
+    }
+    if (options.isEmpty) {
+      _open(series.drama);
+      return;
+    }
+    final choice = await showChoicePanel<_GlobalSeriesChoice>(
+      context: context,
+      title: series.drama.title,
+      options: options,
+      selected: null,
+      grid: const ChoiceGrid(
+        phone: 1,
+        wide: 1,
+        television: 1,
+        wideWidth: 420,
+        televisionWidth: 400,
+      ),
+    );
+    if (!mounted || choice == null) return;
+    _open(choice.drama, seasonHints: choice.seasonHints);
+  }
+
+  String _seriesChoiceLabel(String source, int season) =>
+      tr('{0} · 第{1}季', [source, season]);
 
   Widget _recent(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
@@ -607,4 +706,28 @@ class _GlobalSearchGroup {
   final SourceSite site;
   final List<Drama> items;
   final String error;
+}
+
+class _GlobalSeriesBucket {
+  _GlobalSeriesBucket(this.title);
+  final String title;
+  final variants = <_GlobalSeriesVariant>[];
+}
+
+class _GlobalSeriesVariant {
+  const _GlobalSeriesVariant(this.sourceName, this.group);
+  final String sourceName;
+  final DramaSeriesGroup group;
+}
+
+class _GlobalSeries {
+  const _GlobalSeries({required this.drama, required this.variants});
+  final Drama drama;
+  final List<_GlobalSeriesVariant> variants;
+}
+
+class _GlobalSeriesChoice {
+  const _GlobalSeriesChoice(this.drama, this.seasonHints);
+  final Drama drama;
+  final List<DramaSeason> seasonHints;
 }

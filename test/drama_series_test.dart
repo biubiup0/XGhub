@@ -1,0 +1,69 @@
+import 'package:duanju_app/drama_series.dart';
+import 'package:duanju_app/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Drama _drama(String id, String title, {String source = 'hongguo'}) =>
+    Drama(id: id, source: source, title: title);
+
+void main() {
+  test('groups common season suffixes and sorts them', () {
+    final groups = groupDramaSeries([
+      _drama('a', '以爱为家第三季'),
+      _drama('b', '以爱为家 2季'),
+      _drama('c', '以爱为家-1'),
+      _drama('d', '以爱为家_4'),
+      _drama('e', '别的剧'),
+    ]);
+    expect(groups, hasLength(2));
+    expect(groups.first.drama.title, '以爱为家');
+    expect(groups.first.seasons.map((season) => season.number), [1, 2, 3, 4]);
+    expect(groups.first.seasons.first.drama.id, 'c');
+    expect(groups.last.drama.title, '别的剧');
+    expect(groups.last.seasons, isEmpty);
+  });
+
+  test('merges an unsuffixed base title with its numbered seasons', () {
+    final groups = groupDramaSeries([
+      _drama('a', '家有几位姑娘，上门的他忙着搞事业啦'),
+      _drama('b', '家有几位姑娘，上门的他忙着搞事业啦第二季'),
+    ]);
+    expect(groups, hasLength(1));
+    expect(groups.single.title, '家有几位姑娘，上门的他忙着搞事业啦');
+    expect(groups.single.seasons.map((season) => season.number), [1, 2]);
+  });
+
+  test('does not turn year suffixes into seasons', () {
+    final groups = groupDramaSeries([
+      _drama('a', '家 2011'),
+      _drama('b', '家 2018'),
+    ]);
+    expect(groups, hasLength(2));
+    expect(groups.every((group) => group.seasons.isEmpty), isTrue);
+  });
+
+  test('does not merge titles from different sources', () {
+    final groups = groupDramaSeries([
+      _drama('a', '同名剧1', source: 'hongguo'),
+      _drama('b', '同名剧2', source: 'hanxiaoquan'),
+    ]);
+    expect(groups, hasLength(2));
+  });
+
+  test('reads Chinese numbers, numbers and bracketed suffixes', () {
+    final groups = groupDramaSeries([
+      _drama('a', '某某剧（第二季）'),
+      _drama('b', '某某剧 3'),
+      _drama('c', '某某剧第10季'),
+      _drama('d', '某某剧_11'),
+      _drama('e', '某某剧12'),
+    ]);
+    expect(groups, hasLength(1));
+    expect(groups.single.seasons.map((season) => season.number), [
+      2,
+      3,
+      10,
+      11,
+      12,
+    ]);
+  });
+}

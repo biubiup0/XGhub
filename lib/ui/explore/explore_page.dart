@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../drama_feed.dart';
+import '../../drama_series.dart';
 import '../../explore_feed.dart';
 import '../../header_preferences.dart';
 import '../../local_store.dart';
@@ -119,8 +120,17 @@ class ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  void _open(Drama drama, {bool autoplay = false}) =>
-      openDramaDetail(context, widget.store, drama, autoplay: autoplay);
+  void _open(
+    Drama drama, {
+    bool autoplay = false,
+    List<DramaSeason> seasonHints = const [],
+  }) => openDramaDetail(
+    context,
+    widget.store,
+    drama,
+    autoplay: autoplay,
+    seasonHints: seasonHints,
+  );
 
   String _tabName(CatalogCategory tab) =>
       tab.id == CatalogCategory.all.id || tab.id == recommendTab.id
@@ -565,6 +575,9 @@ class ExplorePageState extends State<ExplorePage> {
     ScrollController controller,
     GlobalKey<PullRefreshState> refreshKey,
   ) {
+    final series = groupDramaSeries(items);
+    final seriesById = {for (final group in series) group.drama.id: group};
+    final visibleItems = [for (final group in series) group.drama];
     final heroSection = hero == null
         ? const SizedBox(key: ValueKey('none'), width: double.infinity)
         : Padding(
@@ -599,14 +612,23 @@ class ExplorePageState extends State<ExplorePage> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(inset, desktop ? 20 : 16, inset, 0),
           sliver: DramaSliverGrid(
-            items: items,
+            items: visibleItems,
             rankOf: (drama) => explore.rankIn(tab, drama),
-            watchedOf: (drama) => widget.store.watched(drama.id) != null,
+            watchedOf: (drama) {
+              final group = seriesById[drama.id];
+              if (group == null) return widget.store.watched(drama.id) != null;
+              return group.members.any(
+                (member) => widget.store.watched(member.id) != null,
+              );
+            },
             autofocus:
                 television && hero == null && ShellForeground.of(context),
             showScore: tab.id != recommendTab.id,
             exploreBlur: true,
-            onOpen: _open,
+            onOpen: (drama) => _open(
+              drama,
+              seasonHints: seriesById[drama.id]?.seasons ?? const [],
+            ),
             onMore: (drama) => quickFollow(context, widget.store, drama),
           ),
         ),

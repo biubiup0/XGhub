@@ -251,6 +251,25 @@ class Drama {
     'badge': badge,
   };
 
+  Drama copyWith({String? title}) => Drama(
+    id: id,
+    source: source,
+    sourceId: sourceId,
+    title: title ?? this.title,
+    description: description,
+    cover: cover,
+    episodes: episodes,
+    category: category,
+    vip: vipStatus,
+    heat: heat,
+    views: views,
+    onlineDate: onlineDate,
+    score: score,
+    tags: tags,
+    releaseStatus: releaseStatus,
+    badge: badge,
+  );
+
   Drama merge(Drama fresh) {
     if (id != fresh.id) return fresh;
     const genericCategories = {

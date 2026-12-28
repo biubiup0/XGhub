@@ -1,0 +1,223 @@
+import 'models.dart';
+
+/// One visible poster in Discover or search. [seasons] is populated when the
+/// poster combines multiple same-source entries that differ only by a trailing
+/// season marker (for example `某剧`, `某剧2季`, `某剧-3`).
+class DramaSeriesGroup {
+  const DramaSeriesGroup({
+    required this.drama,
+    required this.title,
+    required this.key,
+    required this.seasons,
+    required this.members,
+  });
+
+  final Drama drama;
+  final String title;
+  final String key;
+  final List<DramaSeason> seasons;
+  final List<Drama> members;
+}
+
+class _ParsedSeriesTitle {
+  const _ParsedSeriesTitle(this.base, this.key, this.number);
+  final String base;
+  final String key;
+  final int? number;
+}
+
+const _chineseDigits = <String, int>{
+  '零': 0,
+  '〇': 0,
+  '一': 1,
+  '二': 2,
+  '两': 2,
+  '三': 3,
+  '四': 4,
+  '五': 5,
+  '六': 6,
+  '七': 7,
+  '八': 8,
+  '九': 9,
+};
+
+int? _chineseNumber(String value) {
+  var total = 0;
+  var current = 0;
+  for (final rune in value.runes) {
+    final char = String.fromCharCode(rune);
+    final digit = _chineseDigits[char];
+    if (digit != null) {
+      current = digit;
+    } else if (char == '十') {
+      if (current == 0) current = 1;
+      total += current * 10;
+      current = 0;
+    } else {
+      return null;
+    }
+  }
+  return total + current;
+}
+
+int? _parseSeasonNumber(String value) {
+  final text = value.trim();
+  if (RegExp(r'^[0-9０-９]{1,2}$').hasMatch(text)) {
+    var ascii = text;
+    const full = '０１２３４５６７８９';
+    for (var i = 0; i < full.length; i++) {
+      ascii = ascii.replaceAll(full[i], '$i');
+    }
+    return int.tryParse(ascii);
+  }
+  if (RegExp(r'^[零〇一二三四五六七八九十两]{1,3}$').hasMatch(text)) {
+    return _chineseNumber(text);
+  }
+  return null;
+}
+
+int? _seasonTokenNumber(String token) {
+  var value = token.trim();
+  value = value.replaceFirst(RegExp(r'^第\s*'), '');
+  value = value.replaceFirst(RegExp(r'\s*(?:季|部)\s*$'), '').trim();
+  final number = _parseSeasonNumber(value);
+  return number != null && number >= 1 && number <= 99 ? number : null;
+}
+
+String _baseWithoutPrefix(String value) {
+  var base = value.trim();
+  while (true) {
+    final before = base;
+    base = base.replaceFirst(RegExp(r'[\s\u3000\-_—–·.:：]+$'), '');
+    if (base.endsWith('第')) {
+      base = base.substring(0, base.length - 1).trimRight();
+    }
+    if (base == before) return base;
+  }
+}
+
+_ParsedSeriesTitle? _parseSeriesTitle(String title) {
+  var text = title.trim();
+  if (text.isEmpty) return null;
+
+  // Some sources wrap the marker: 「某剧（第二季）」/「某剧(2)」.
+  const closing = {')': '(', '）': '（', ']': '[', '】': '【'};
+  final last = text.substring(text.length - 1);
+  if (closing[last] case final open?) {
+    final start = text.lastIndexOf(open);
+    if (start > 0) {
+      final number = _seasonTokenNumber(
+        text.substring(start + 1, text.length - 1),
+      );
+      if (number != null) {
+        final base = _baseWithoutPrefix(text.substring(0, start));
+        final key = base.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+        if (base.isNotEmpty && key.isNotEmpty) {
+          return _ParsedSeriesTitle(base, key, number);
+        }
+      }
+    }
+  }
+
+  final hadSeasonWord = RegExp(r'\s*(?:季|部)\s*$').hasMatch(text);
+  if (hadSeasonWord) text = text.replaceFirst(RegExp(r'\s*(?:季|部)\s*$'), '');
+  final match = RegExp(
+    r'([0-9０-９]{1,2}|[零〇一二三四五六七八九十两]{1,3})$',
+  ).firstMatch(text);
+  if (match == null) return null;
+  if (match.start > 0) {
+    final previous = text[match.start - 1];
+    if (RegExp(r'[0-9０-９零〇一二三四五六七八九十两]').hasMatch(previous)) {
+      return null;
+    }
+  }
+  final number = _parseSeasonNumber(match.group(1)!);
+  if (number == null || number < 1 || number > 99) return null;
+  final base = _baseWithoutPrefix(text.substring(0, match.start));
+  final key = base.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+  if (base.isEmpty || key.isEmpty) return null;
+  return _ParsedSeriesTitle(base, key, number);
+}
+
+DramaSeriesGroup _single(Drama drama, _ParsedSeriesTitle? parsed) =>
+    DramaSeriesGroup(
+      drama: drama,
+      title: parsed?.base ?? drama.title.trim(),
+      key:
+          parsed?.key ??
+          drama.title.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase(),
+      seasons: const [],
+      members: [drama],
+    );
+
+int? dramaSeriesSeasonNumber(String title) => _parseSeriesTitle(title)?.number;
+
+List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
+  if (items.length < 2) {
+    return [
+      for (final drama in items) _single(drama, _parseSeriesTitle(drama.title)),
+    ];
+  }
+  final parsed = [
+    for (final drama in items)
+      _parseSeriesTitle(drama.title) ??
+          _ParsedSeriesTitle(
+            drama.title.trim(),
+            drama.title.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase(),
+            null,
+          ),
+  ];
+  final byKey = <String, List<int>>{};
+  for (var i = 0; i < items.length; i++) {
+    final value = parsed[i];
+    byKey.putIfAbsent('${items[i].source}\u0000${value.key}', () => []).add(i);
+  }
+
+  final consumed = <int>{};
+  final result = <DramaSeriesGroup>[];
+  for (var i = 0; i < items.length; i++) {
+    if (consumed.contains(i)) continue;
+    final value = parsed[i];
+    final indices = byKey['${items[i].source}\u0000${value.key}']!;
+    if (indices.length < 2) {
+      result.add(_single(items[i], value));
+      continue;
+    }
+
+    final byNumber = <int, Drama>{};
+    for (final index in indices) {
+      final number = parsed[index].number ?? 1;
+      byNumber.putIfAbsent(number, () => items[index]);
+    }
+    if (byNumber.length < 2) {
+      // These are duplicates of one season rather than a real season set.
+      for (final index in indices) {
+        if (consumed.add(index)) {
+          result.add(_single(items[index], parsed[index]));
+        }
+      }
+      continue;
+    }
+    for (final index in indices) {
+      consumed.add(index);
+    }
+    final numbers = byNumber.keys.toList()..sort();
+    final seasons = [
+      for (final number in numbers)
+        DramaSeason(number: number, drama: byNumber[number]!),
+    ];
+    final lead = seasons.first.drama.copyWith(title: value.base);
+    result.add(
+      DramaSeriesGroup(
+        drama: lead,
+        title: value.base,
+        key: value.key,
+        seasons: List.unmodifiable(seasons),
+        members: List.unmodifiable([
+          for (final season in seasons) season.drama,
+        ]),
+      ),
+    );
+  }
+  return result;
+}

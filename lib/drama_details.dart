@@ -10,9 +10,15 @@ import 'models.dart';
 const episodeGroupSize = 30;
 
 class DramaDetails extends ChangeNotifier {
-  DramaDetails(this.repository, this.store, Drama drama)
-    : _drama = repository.catalogUpdates.current(drama),
-      _epoch = store.profileEpoch {
+  DramaDetails(
+    this.repository,
+    this.store,
+    Drama drama, {
+    List<DramaSeason> seasonHints = const [],
+  }) : _drama = repository.catalogUpdates.current(drama),
+       _epoch = store.profileEpoch {
+    _seasonHints = seasonHints;
+    _seasons = seasonHints;
     store.addListener(_onStoreChanged);
     load();
   }
@@ -22,6 +28,7 @@ class DramaDetails extends ChangeNotifier {
   Drama _drama;
   List<Episode> _episodes = const [];
   List<DramaSeason> _seasons = const [];
+  List<DramaSeason> _seasonHints = const [];
   String _warning = '';
   String? _error;
   String _errorCode = '';
@@ -74,10 +81,7 @@ class DramaDetails extends ChangeNotifier {
     _error = null;
     _errorCode = '';
     _notify();
-    if (!_seasons.any((season) => season.drama.id == _drama.id)) {
-      _seasonsLoaded = false;
-      unawaited(_loadSeasons(generation));
-    }
+    if (!_seasonsLoaded) unawaited(_loadSeasons(generation));
     try {
       final detail = await repository.detail(_drama);
       if (!_current(generation)) return;
@@ -104,7 +108,19 @@ class DramaDetails extends ChangeNotifier {
     try {
       final seasons = await repository.seasons(_drama);
       if (!_current(generation)) return;
-      _seasons = seasons;
+      final byId = <String, DramaSeason>{
+        for (final season in _seasonHints)
+          if (season.drama.id.isNotEmpty) season.drama.id: season,
+      };
+      for (final season in seasons) {
+        if (season.drama.id.isNotEmpty) byId[season.drama.id] = season;
+      }
+      final merged = byId.values.toList()
+        ..sort((a, b) {
+          final byNumber = a.number.compareTo(b.number);
+          return byNumber != 0 ? byNumber : a.drama.id.compareTo(b.drama.id);
+        });
+      _seasons = List.unmodifiable(merged);
       _seasonsLoaded = true;
       _notify();
       _seedFollowSeasons();
