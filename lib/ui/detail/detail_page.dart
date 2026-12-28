@@ -705,7 +705,7 @@ class _DetailPageState extends State<DetailPage> {
                     child: _mergedSeasonList(details, m),
                   ),
                 ),
-              if (details.groupCount > 1)
+              if (details.seasonChoices.length <= 1 && details.groupCount > 1)
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height: m.chip + 2,
@@ -719,12 +719,13 @@ class _DetailPageState extends State<DetailPage> {
                     ),
                   ),
                 ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(left, 12, right, 24),
-                sliver: SliverToBoxAdapter(
-                  child: _swipeGroups(details, m, gutter: 20),
+              if (details.seasonChoices.length <= 1)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(left, 12, right, 24),
+                  sliver: SliverToBoxAdapter(
+                    child: _swipeGroups(details, m, gutter: 20),
+                  ),
                 ),
-              ),
             ],
           ],
         ),
@@ -886,9 +887,11 @@ class _DetailPageState extends State<DetailPage> {
                               _episodeHeader(details, m),
                               if (details.seasonChoices.length > 1)
                                 _mergedSeasonList(details, m),
-                              if (details.groupCount > 1)
+                              if (details.seasonChoices.length <= 1 &&
+                                  details.groupCount > 1)
                                 _wideGroupBar(details, m),
-                              _grid(details, m),
+                              if (details.seasonChoices.length <= 1)
+                                _grid(details, m),
                             ] else if (details.loading)
                               _loadingEpisodes(details.drama.episodes)
                             else
@@ -1028,15 +1031,16 @@ class _DetailPageState extends State<DetailPage> {
                   padding: const EdgeInsets.only(top: 10),
                   child: _mergedSeasonList(details, m),
                 ),
-              if (details.groupCount > 1)
+              if (details.seasonChoices.length <= 1 && details.groupCount > 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: _wideGroupBar(details, m),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: _swipeGroups(details, m),
-              ),
+              if (details.seasonChoices.length <= 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: _swipeGroups(details, m),
+                ),
             ],
           );
     final episodes = Column(
@@ -1629,8 +1633,12 @@ class _DetailPageState extends State<DetailPage> {
           child: _episodeTitle(details, m),
         ),
       ),
-      if (details.currentIndex case final current?)
-        TextButton(onPressed: () => _locate(current), child: Text(tr('定位当前'))),
+      if (details.seasonChoices.length <= 1)
+        if (details.currentIndex case final current?)
+          TextButton(
+            onPressed: () => _locate(current),
+            child: Text(tr('定位当前')),
+          ),
     ],
   );
 

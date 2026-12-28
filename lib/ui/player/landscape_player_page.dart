@@ -24,6 +24,7 @@ import 'danmaku_overlay.dart';
 import 'danmaku_settings.dart';
 import '../widgets/follow_button.dart';
 import 'episode_grid.dart';
+import 'merged_episode_list.dart';
 import 'mini_player.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
@@ -1293,7 +1294,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 Expanded(
                   child: Text(
                     episodes
-                        ? tr('共 {0} 集', [session.detail.episodes.length])
+                        ? tr('共 {0} 集', [session.episodeCountForDisplay])
                         : '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1312,20 +1313,29 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             ),
             Expanded(
               child: episodes
-                  ? EpisodeGrid(
-                      episodes: session.detail.episodes,
-                      current: session.index,
-                      selecting: false,
-                      selected: const {},
-                      touch: true,
-                      onSelectionChanged: () {},
-                      onPick: (index) {
-                        _closePanel();
-                        if (index != session.index) {
-                          unawaited(session.play(index));
-                        }
-                      },
-                    )
+                  ? session.mergedChoices.length > 1
+                        ? MergedEpisodeList(
+                            choices: session.mergedChoices,
+                            current: session.detail.drama.id,
+                            onSelected: (season) {
+                              _closePanel();
+                              unawaited(_playSeason(season));
+                            },
+                          )
+                        : EpisodeGrid(
+                            episodes: session.detail.episodes,
+                            current: session.index,
+                            selecting: false,
+                            selected: const {},
+                            touch: true,
+                            onSelectionChanged: () {},
+                            onPick: (index) {
+                              _closePanel();
+                              if (index != session.index) {
+                                unawaited(session.play(index));
+                              }
+                            },
+                          )
                   : panel == _Panel.danmaku
                   ? DanmakuSettingsList(
                       session: session,
@@ -1521,7 +1531,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     final drama = session.detail.drama;
     final meta = [
       SourceSite.byId(drama.source).name,
-      tr('共 {0} 集', [session.detail.episodes.length]),
+      tr('共 {0} 集', [session.episodeCountForDisplay]),
       if (drama.releaseLabel != tr('状态未知')) drama.releaseLabel,
       if (drama.category.isNotEmpty) drama.category,
     ];
@@ -1616,7 +1626,10 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               child: Text(
                 _selecting
                     ? tr('已选 {0} 集', [_selected.length])
-                    : tr('{0}共 {1} 集', [status, episodes.length]),
+                    : tr('{0}共 {1} 集', [
+                        status,
+                        session.episodeCountForDisplay,
+                      ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
@@ -1635,18 +1648,24 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     return Column(
       children: [
         Expanded(
-          child: EpisodeGrid(
-            header: header,
-            episodes: episodes,
-            current: session.index,
-            selecting: _selecting,
-            selected: _selected,
-            touch: true,
-            onSelectionChanged: () => setState(() {}),
-            onPick: (index) {
-              if (index != session.index) unawaited(session.play(index));
-            },
-          ),
+          child: !_selecting && session.mergedChoices.length > 1
+              ? MergedEpisodeList(
+                  choices: session.mergedChoices,
+                  current: session.detail.drama.id,
+                  onSelected: (season) => unawaited(_playSeason(season)),
+                )
+              : EpisodeGrid(
+                  header: header,
+                  episodes: episodes,
+                  current: session.index,
+                  selecting: _selecting,
+                  selected: _selected,
+                  touch: true,
+                  onSelectionChanged: () => setState(() {}),
+                  onPick: (index) {
+                    if (index != session.index) unawaited(session.play(index));
+                  },
+                ),
         ),
         if (_selecting)
           Padding(
