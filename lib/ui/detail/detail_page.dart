@@ -694,6 +694,13 @@ class _DetailPageState extends State<DetailPage> {
                   child: _episodeHeader(details, m),
                 ),
               ),
+              if (details.seasonChoices.length > 1)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20 + left, 2, 20 + right, 0),
+                    child: _mergedSeasonList(details, m),
+                  ),
+                ),
               if (details.groupCount > 1)
                 SliverToBoxAdapter(
                   child: SizedBox(
@@ -873,6 +880,8 @@ class _DetailPageState extends State<DetailPage> {
                               _seasonRow(details, m),
                             if (details.episodes.isNotEmpty) ...[
                               _episodeHeader(details, m),
+                              if (details.seasonChoices.length > 1)
+                                _mergedSeasonList(details, m),
                               if (details.groupCount > 1)
                                 _wideGroupBar(details, m),
                               _grid(details, m),
@@ -1010,6 +1019,11 @@ class _DetailPageState extends State<DetailPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(height: 48, child: _episodeHeader(details, m)),
+              if (details.seasonChoices.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _mergedSeasonList(details, m),
+                ),
               if (details.groupCount > 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -1609,6 +1623,102 @@ class _DetailPageState extends State<DetailPage> {
         TextButton(onPressed: () => _locate(current), child: Text(tr('定位当前'))),
     ],
   );
+
+  Widget _mergedSeasonList(DramaDetails details, _Metrics m) {
+    final choices = details.seasonChoices;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        for (final season in choices)
+          _mergedSeasonTile(season, details.drama.id == season.drama.id, m),
+      ],
+    );
+  }
+
+  Widget _mergedSeasonTile(DramaSeason season, bool selected, _Metrics m) {
+    final colors = Theme.of(context).colorScheme;
+    final source = SourceSite.byId(season.drama.source).name;
+    final meta = [
+      source,
+      if (season.drama.episodes > 0) tr('共 {0} 集', [season.drama.episodes]),
+    ].join(' · ');
+    final foreground = selected ? colors.onPrimaryContainer : colors.onSurface;
+    return Material(
+      color: selected ? colors.primaryContainer : colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: selected ? null : () => unawaited(_selectSeason(season)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+          child: Row(
+            spacing: 12,
+            children: [
+              SizedBox(
+                width: 54,
+                height: 81,
+                child: DramaCover(
+                  drama: season.drama,
+                  radius: 9,
+                  details: false,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    Text(
+                      season.drama.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                        color: foreground,
+                      ),
+                    ),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: m.meta,
+                        color: selected
+                            ? colors.onPrimaryContainer.withValues(alpha: .78)
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    tr('当前'),
+                    style: TextStyle(
+                      color: colors.onPrimary,
+                      fontSize: m.tag,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _seasonRow(DramaDetails details, _Metrics m) => SeasonStrip(
     seasons: details.seasons,

@@ -44,10 +44,12 @@ class DramaDetails extends ChangeNotifier {
   Drama get drama => _drama;
   List<Episode> get episodes => _episodes;
   List<DramaSeason> get seasons => _seasons;
+  List<DramaSeason> get seasonChoices => _seasonHints;
   bool get showSeasons =>
       !hideSeasonChooser &&
+      _seasonHints.length <= 1 &&
       _seasons.isNotEmpty &&
-      (_seasonHints.length > 1 || dramaTitleHasSeason(_drama.title));
+      dramaTitleHasSeason(_drama.title);
   List<DramaSeason> get displaySeasons => showSeasons ? _seasons : const [];
   String get warning => _warning;
   String? get error => _error;
