@@ -503,7 +503,7 @@ class _SearchPageState extends State<SearchPage> {
         for (final source in _globalResults) {
           for (final group in groupDramaSeries(source.items)) {
             final bucket = buckets.putIfAbsent(
-              group.key,
+              '${group.key}\u0000${group.numberedSeasons ? 'season' : 'plain'}',
               () => _GlobalSeriesBucket(group.title),
             );
             bucket.variants.add(_GlobalSeriesVariant(source.site.name, group));
@@ -592,7 +592,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _openGlobalSeries(_GlobalSeries series) {
     if (!series.merged) {
-      _open(series.drama);
+      _open(series.drama, seasonSeries: series.numberedSeasons);
       return;
     }
     final choices = <DramaSeason>[];

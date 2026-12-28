@@ -23,14 +23,24 @@ void main() {
     expect(groups.last.seasons, isEmpty);
   });
 
-  test('merges an unsuffixed base title with its numbered seasons', () {
+  test('keeps plain same-title duplicates separate from numbered seasons', () {
     final groups = groupDramaSeries([
       _drama('a', '家有几位姑娘，上门的他忙着搞事业啦'),
       _drama('b', '家有几位姑娘，上门的他忙着搞事业啦第二季'),
+      _drama('c', '家有几位姑娘，上门的他忙着搞事业啦'),
+      _drama('d', '家有几位姑娘，上门的他忙着搞事业啦第1季'),
     ]);
-    expect(groups, hasLength(1));
-    expect(groups.single.title, '家有几位姑娘，上门的他忙着搞事业啦');
-    expect(groups.single.seasons.map((season) => season.number), [1, 2]);
+    expect(groups, hasLength(2));
+    final numbered = groups.firstWhere((group) => group.numberedSeasons);
+    final plain = groups.firstWhere((group) => !group.numberedSeasons);
+    expect(numbered.seasons.map((season) => season.number), [1, 2]);
+    expect(plain.seasons, hasLength(2));
+    expect(
+      plain.seasons.every(
+        (season) => season.drama.title.contains('第二季') == false,
+      ),
+      isTrue,
+    );
   });
 
   test('merges exactly identical titles into one group', () {

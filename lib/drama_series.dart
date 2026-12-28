@@ -154,6 +154,7 @@ DramaSeriesGroup _single(Drama drama, _ParsedSeriesTitle? parsed) =>
           drama.title.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase(),
       seasons: const [],
       members: [drama],
+      numberedSeasons: parsed?.number != null,
     );
 
 int? dramaSeriesSeasonNumber(String title) => _parseSeriesTitle(title)?.number;
@@ -175,10 +176,13 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
             null,
           ),
   ];
+  // Numbered seasons and plain same-title duplicates are intentionally separate
+  // groups: the first gets the season picker, the second the merged-video list.
+  String bucketKey(Drama drama, _ParsedSeriesTitle value) =>
+      '${drama.source}\u0000${value.number == null ? 'plain' : 'season'}\u0000${value.key}';
   final byKey = <String, List<int>>{};
   for (var i = 0; i < items.length; i++) {
-    final value = parsed[i];
-    byKey.putIfAbsent('${items[i].source}\u0000${value.key}', () => []).add(i);
+    byKey.putIfAbsent(bucketKey(items[i], parsed[i]), () => []).add(i);
   }
 
   final consumed = <int>{};
@@ -186,7 +190,7 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
   for (var i = 0; i < items.length; i++) {
     if (consumed.contains(i)) continue;
     final value = parsed[i];
-    final indices = byKey['${items[i].source}\u0000${value.key}']!;
+    final indices = byKey[bucketKey(items[i], value)]!;
     if (indices.length < 2) {
       result.add(_single(items[i], value));
       continue;
