@@ -160,6 +160,7 @@ class _ModulesPageState extends State<ModulesPage>
       await _store.setModuleRepositoryUrl(address);
       await _store.rememberModuleRepository(address);
       if (mounted) {
+        _repositoryController.clear();
         setState(() {
           _index = index;
           _indexRepository = address;
