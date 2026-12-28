@@ -1494,7 +1494,9 @@ class NativeRepository extends AppRepository {
   }
 
   Future<List<Drama>> _findCoverMatches(Drama drama) async {
-    final targetKey = groupDramaSeries([drama]).single.key;
+    final target = groupDramaSeries([drama]).single;
+    final targetKey = target.key;
+    final query = target.title.isEmpty ? drama.title : target.title;
     final sources = <String>[drama.source];
     for (final site in SourceSite.values) {
       if (!sources.contains(site.id)) sources.add(site.id);
@@ -1504,7 +1506,7 @@ class NativeRepository extends AppRepository {
     for (final source in sources) {
       if (access != null && !access!.allowsSource(source)) continue;
       try {
-        final page = await catalog(source, query: drama.title);
+        final page = await catalog(source, query: query);
         for (final group in groupDramaSeries(page.items)) {
           if (group.key != targetKey) continue;
           for (final member in group.members) {

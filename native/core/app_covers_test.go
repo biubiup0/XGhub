@@ -368,3 +368,30 @@ func TestCachedPathsPromotesLegacyHEICAndKeepsMigratedEntry(t *testing.T) {
 		t.Fatalf("concurrently migrated HEIC entry should not be dropped: exists=%v entry=%+v", exists, entry)
 	}
 }
+
+func TestCoverDownloadRetriesWithOriginRefererAfterForbidden(t *testing.T) {
+	png := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, bytes.Repeat([]byte{0x42, 0x19, 0xef}, 120)...)
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.Referer() != server.URL+"/" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write(png)
+	}))
+	defer server.Close()
+	downloader := &Downloader{client: server.Client()}
+	cache := newNativeCoverCache(t.TempDir(), downloader)
+	got, err := cache.download(
+		context.Background(),
+		"",
+		server.URL+"/poster.png",
+		"https://source.example/",
+	)
+	if err != nil {
+		t.Fatalf("expected origin-referer retry to succeed: %v", err)
+	}
+	if !bytes.Equal(got, png) {
+		t.Fatalf("cover bytes mismatch: got %d bytes, want %d", len(got), len(png))
+	}
+}

@@ -726,24 +726,34 @@ func (cache *nativeCoverCache) fetch(key, source string, drama LibraryDrama, ref
 }
 
 func (cache *nativeCoverCache) download(ctx context.Context, source, address, referer string) ([]byte, error) {
-	request, err := http.NewRequestWithContext(context.WithValue(ctx, nativeCoverNetworkKey{}, true), http.MethodGet, address, nil)
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("User-Agent", UserAgent)
-	request.Header.Set("Referer", referer)
-	request.Header.Set("Accept", "image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5")
-	request.Header.Set("Sec-Fetch-Mode", "no-cors")
-	request.Header.Set("Sec-Fetch-Dest", "image")
-	client := *cache.downloader.client
-	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || !ValidNativeCoverURL(request.URL) {
-			return errors.New("海报重定向地址无效")
+	requestWithReferer := func(useReferer string) (*http.Request, error) {
+		request, err := http.NewRequestWithContext(context.WithValue(ctx, nativeCoverNetworkKey{}, true), http.MethodGet, address, nil)
+		if err != nil {
+			return nil, err
 		}
-		request.Header.Set("Referer", referer)
-		return nil
+		request.Header.Set("User-Agent", UserAgent)
+		request.Header.Set("Referer", useReferer)
+		request.Header.Set("Accept", "image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5")
+		request.Header.Set("Sec-Fetch-Mode", "no-cors")
+		request.Header.Set("Sec-Fetch-Dest", "image")
+		return request, nil
 	}
-	response, err := client.Do(request)
+	do := func(useReferer string) (*http.Response, error) {
+		request, err := requestWithReferer(useReferer)
+		if err != nil {
+			return nil, err
+		}
+		client := *cache.downloader.client
+		client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+			if len(via) >= 5 || !ValidNativeCoverURL(request.URL) {
+				return errors.New("海报重定向地址无效")
+			}
+			request.Header.Set("Referer", useReferer)
+			return nil
+		}
+		return client.Do(request)
+	}
+	response, err := do(referer)
 	if err != nil {
 		if shouldResetOnTransportError(ctx, err) {
 			cache.downloader.resetClientConnections(cache.downloader.client)
@@ -751,8 +761,33 @@ func (cache *nativeCoverCache) download(ctx context.Context, source, address, re
 		return nil, err
 	}
 	if response.StatusCode != http.StatusOK {
+		status := response.StatusCode
 		response.Body.Close()
-		return nil, fmt.Errorf("海报请求失败：HTTP %d", response.StatusCode)
+		// Some picture CDNs reject a source-site Referer even though the same
+		// image is available with its own origin as Referer. Retry only on
+		// authorization-style responses and keep the original cache key.
+		if status == http.StatusUnauthorized || status == http.StatusForbidden ||
+			status == http.StatusTeapot {
+			alt := coverOriginReferer(address)
+			if alt != "" && alt != referer {
+				response, err = do(alt)
+				if err != nil {
+					if shouldResetOnTransportError(ctx, err) {
+						cache.downloader.resetClientConnections(cache.downloader.client)
+					}
+					return nil, err
+				}
+			} else {
+				return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
+			}
+		} else {
+			return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
+		}
+	}
+	if response.StatusCode != http.StatusOK {
+		status := response.StatusCode
+		response.Body.Close()
+		return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
 	}
 	if response.ContentLength > nativeCoverMaxBytes {
 		response.Body.Close()
@@ -778,6 +813,14 @@ func (cache *nativeCoverCache) download(ctx context.Context, source, address, re
 		return nil, errors.New("站源未返回有效海报")
 	}
 	return data, nil
+}
+
+func coverOriginReferer(address string) string {
+	target, err := url.Parse(address)
+	if err != nil || !ValidNativeCoverURL(target) {
+		return ""
+	}
+	return target.Scheme + "://" + target.Host + "/"
 }
 
 func (cache *nativeCoverCache) coverDecryptRules(ctx context.Context, source, address string) ([]CoverDecrypt, error) {
