@@ -240,7 +240,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 for (final group in SettingsGroup.values)
                   if (group.visibleFor(television: television))
                     SettingsTile(
-                      icon: group == SettingsGroup.users ? null : group.icon,
+                      icon: group.icon,
                       title: group.label,
                       subtitle: _summary(group),
                       onTap: () => _openGroup(group),
@@ -457,7 +457,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(top: 4),
           child: SettingsGroupItem(
             key: ValueKey('settings-${group.name}'),
-            icon: group == SettingsGroup.users ? null : group.icon,
+            icon: group.icon,
             label: group.label,
             selected: group == _group,
             focusNode: _groupFocus[group.index],
