@@ -1380,4 +1380,5 @@ const englishTexts = <String, String>{
   '请输入管理员密码': 'Enter the administrator password',
   '无法使用指纹验证，请输入管理员密码':
       'Fingerprint verification is unavailable. Enter the administrator password.',
+  '最近使用': 'Recently used',
 };

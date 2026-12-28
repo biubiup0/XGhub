@@ -753,6 +753,19 @@ class LocalStore extends ChangeNotifier {
   bool get televisionKeyboard => _backupFlag('televisionKeyboard');
   String get moduleRepositoryUrl =>
       (_settings['moduleRepositoryUrl'] as String? ?? '').trim();
+  List<String> get moduleRepositoryHistory {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in _list(_settings['moduleRepositoryHistory'])) {
+      if (raw is! String) continue;
+      final address = raw.trim();
+      if (address.isEmpty || !seen.add(address)) continue;
+      result.add(address);
+      if (result.length >= 20) break;
+    }
+    return result;
+  }
+
   Map<String, Map<String, String>> get moduleEdits {
     final raw = _settings['moduleEdits'];
     if (raw is! Map) return const {};
@@ -1148,6 +1161,24 @@ class LocalStore extends ChangeNotifier {
   Future<void> setHistoryTab(bool value) => _setting('historyTab', value);
   Future<void> setModuleRepositoryUrl(String value) =>
       _setting('moduleRepositoryUrl', value.trim());
+  Future<void> rememberModuleRepository(String value) {
+    final address = value.trim();
+    if (address.isEmpty) return Future.value();
+    final history = [
+      address,
+      ...moduleRepositoryHistory.where((item) => item != address),
+    ];
+    return _setting('moduleRepositoryHistory', history.take(20).toList());
+  }
+
+  Future<void> removeModuleRepository(String value) {
+    final address = value.trim();
+    return _setting(
+      'moduleRepositoryHistory',
+      moduleRepositoryHistory.where((item) => item != address).toList(),
+    );
+  }
+
   Future<void> setModuleEdit(
     String id, {
     required String name,

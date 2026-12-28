@@ -158,6 +158,7 @@ class _ModulesPageState extends State<ModulesPage>
     try {
       final index = await _repository.moduleIndex(repository: address);
       await _store.setModuleRepositoryUrl(address);
+      await _store.rememberModuleRepository(address);
       if (mounted) {
         setState(() {
           _index = index;
@@ -173,6 +174,54 @@ class _ModulesPageState extends State<ModulesPage>
         });
       }
     }
+  }
+
+  Widget _repositoryHistory() {
+    final history = _store.moduleRepositoryHistory;
+    return GroupCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              tr('最近使用'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ),
+        for (var index = 0; index < history.length; index++)
+          ListTile(
+            leading: SizedBox(
+              width: 28,
+              child: Text('${index + 1}.', textAlign: TextAlign.center),
+            ),
+            title: Text(
+              history[index],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: IconButton(
+              tooltip: tr('删除'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: _indexLoading
+                  ? null
+                  : () => _deleteRepository(history[index]),
+            ),
+            onTap: _indexLoading
+                ? null
+                : () {
+                    _repositoryController.text = history[index];
+                    _loadIndex();
+                  },
+          ),
+      ],
+    );
+  }
+
+  Future<void> _deleteRepository(String address) async {
+    await _store.removeModuleRepository(address);
+    if (mounted) setState(() {});
   }
 
   void _show(String message, {NoticeKind kind = NoticeKind.info}) {
@@ -598,6 +647,7 @@ class _ModulesPageState extends State<ModulesPage>
                 FormTextField(
                   controller: _repositoryController,
                   url: true,
+                  multiline: true,
                   decoration: InputDecoration(
                     labelText: tr('仓库地址'),
                     hintText: 'https://…/index.json',
@@ -617,6 +667,7 @@ class _ModulesPageState extends State<ModulesPage>
           ),
         ],
       ),
+      if (_store.moduleRepositoryHistory.isNotEmpty) _repositoryHistory(),
       if (warning.isNotEmpty) _Note(warning),
       if (_indexError case final error?)
         _Note(error)
