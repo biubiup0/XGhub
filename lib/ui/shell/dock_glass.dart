@@ -22,10 +22,16 @@ class DockGlass extends StatefulWidget {
   });
 
   static const bleed = 8.0;
-  static final frostedBlur = ui.ImageFilter.blur(
-    sigmaX: 14,
-    sigmaY: 14,
+  static double _blurScale(double opacity) =>
+      (opacity / dockDefaultLiquidGlassOpacity).clamp(0.0, 1.0);
+  static ui.ImageFilter frostedBlurFor(double opacity) => ui.ImageFilter.blur(
+    sigmaX: 14 * _blurScale(opacity),
+    sigmaY: 14 * _blurScale(opacity),
     tileMode: ui.TileMode.clamp,
+  );
+  static ui.ImageFilter softBlurFor(double opacity) => ui.ImageFilter.blur(
+    sigmaX: 6 * _blurScale(opacity),
+    sigmaY: 6 * _blurScale(opacity),
   );
 
   final Rect selection;
@@ -46,7 +52,6 @@ class _DockGlassState extends State<DockGlass> {
   static Future<ui.FragmentProgram>? _programCache;
   static Future<ui.FragmentProgram> _loadProgram() =>
       _programCache ??= ui.FragmentProgram.fromAsset('shaders/dock_glass.frag');
-  static final _frost = ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6);
   static final _diffusion = ui.ImageFilter.blur(sigmaX: 1.1, sigmaY: 1.1);
   static final _tilt = const EventChannel('duanju/dock_tilt')
       .receiveBroadcastStream()
@@ -174,25 +179,31 @@ class _DockGlassState extends State<DockGlass> {
             : solidColor.withValues(alpha: opacity),
       ),
       DockMaterial.frosted => BackdropFilter(
-        enabled: active && !contrast && opacity < .995,
-        filter: DockGlass.frostedBlur,
+        enabled: active && !contrast && opacity > .001 && opacity < .995,
+        filter: DockGlass.frostedBlurFor(opacity),
         child: tinted(),
       ),
       DockMaterial.liquidGlass =>
         glass
             ? refract(lens: false)
             : BackdropFilter(
-                enabled: active && !contrast && opacity < .995,
-                filter: _ohos ? DockGlass.frostedBlur : _frost,
+                enabled:
+                    active && !contrast && opacity > .001 && opacity < .995,
+                filter: _ohos
+                    ? DockGlass.frostedBlurFor(opacity)
+                    : DockGlass.softBlurFor(opacity),
                 child: tinted(),
               ),
     };
 
-    final borderColor = switch ((dark, widget.material)) {
+    final rawBorderColor = switch ((dark, widget.material)) {
       (true, _) => Colors.white.withValues(alpha: .10),
       (false, DockMaterial.frosted) => Colors.white.withValues(alpha: .55),
       (false, _) => colors.outlineVariant.withValues(alpha: .45),
     };
+    final borderColor = contrast || !active
+        ? rawBorderColor
+        : rawBorderColor.withValues(alpha: rawBorderColor.a * opacity);
 
     final innerContent = Stack(
       fit: StackFit.expand,
@@ -229,7 +240,9 @@ class _DockGlassState extends State<DockGlass> {
         shape: const StadiumBorder(),
         shadows: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? .32 : .14),
+            color: Colors.black.withValues(
+              alpha: (dark ? .32 : .14) * (contrast ? 1 : opacity),
+            ),
             blurRadius: 12,
             blurStyle: BlurStyle.outer,
           ),
@@ -253,7 +266,7 @@ class _DockGlassState extends State<DockGlass> {
                   shadows: [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: (dark ? .42 : .23) * lift,
+                        alpha: (dark ? .42 : .23) * lift * opacity,
                       ),
                       blurStyle: BlurStyle.outer,
                       blurRadius: 3 + 8 * lift,
@@ -266,11 +279,13 @@ class _DockGlassState extends State<DockGlass> {
                       ? refract(lens: true)
                       : DecoratedBox(
                           decoration: ShapeDecoration(
-                            color: colors.primary.withValues(alpha: .09 * lift),
+                            color: colors.primary.withValues(
+                              alpha: .09 * lift * opacity,
+                            ),
                             shape: StadiumBorder(
                               side: BorderSide(
                                 color: Colors.white.withValues(
-                                  alpha: .65 * lift,
+                                  alpha: .65 * lift * opacity,
                                 ),
                               ),
                             ),

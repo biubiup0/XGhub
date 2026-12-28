@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../settings/settings_rows.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
+import 'avatar_crop_page.dart';
 import 'profile_avatar.dart';
 
 class UserEditor extends StatefulWidget {
@@ -100,17 +102,22 @@ class _UserEditorState extends State<UserEditor> {
         source = (await FilePicker.pickFile(type: FileType.image))?.path;
       }
       if (source == null || source.isEmpty) return;
+      if (!mounted) return;
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute(builder: (_) => AvatarCropPage(imagePath: source!)),
+      );
+      if (cropped == null || cropped.isEmpty || !mounted) return;
       final support = await getApplicationSupportDirectory();
       final directory = Directory(p.join(support.path, 'avatars'));
       await directory.create(recursive: true);
-      final ext = p.extension(source).toLowerCase();
       final target = p.join(
         directory.path,
         'avatar-${DateTime.now().microsecondsSinceEpoch}'
-        '${ext.length > 1 && ext.length < 9 ? ext : '.img'}',
+        '.png',
       );
-      final copied = await File(source).copy(target);
-      if (mounted) setState(() => _avatar = copied.path);
+      final file = File(target);
+      await file.writeAsBytes(cropped, flush: true);
+      if (mounted) setState(() => _avatar = file.path);
     } catch (failure) {
       if (mounted) {
         setState(() => _error = tr('头像修改失败：{0}', [failure]));

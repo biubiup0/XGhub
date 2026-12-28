@@ -288,7 +288,7 @@ class _NavigationDockState extends State<NavigationDock>
     return ClipRect(
       child: BackdropFilter(
         enabled: frosted && opacity < .995,
-        filter: DockGlass.frostedBlur,
+        filter: DockGlass.frostedBlurFor(opacity),
         child: MediaQuery(
           data: media.copyWith(padding: padding),
           child: bar,

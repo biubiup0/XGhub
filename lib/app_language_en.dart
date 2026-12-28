@@ -1435,4 +1435,15 @@ const englishTexts = <String, String>{
       'Search all sources - tap the search icon to change search scope',
   '在 {0} 中搜索 - 点击搜索图标可切换搜索范围':
       'Search {0} - tap the search icon to change search scope',
+  '调整头像': 'Adjust avatar',
+  '头像大小': 'Avatar size',
+  '正在处理…': 'Processing…',
+  '拖动图片可上下左右移动，滑动调整头像大小':
+      'Drag the image to move it; slide to change avatar size',
+  '无法读取图片：{0}': 'Could not read image: {0}',
+  '头像处理失败：{0}': 'Avatar processing failed: {0}',
+  '向左': 'Left',
+  '向上': 'Up',
+  '向下': 'Down',
+  '向右': 'Right',
 };
