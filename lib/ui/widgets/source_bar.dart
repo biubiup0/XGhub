@@ -40,6 +40,10 @@ class SourceBar extends StatelessWidget {
       builder: (anchor) => BarButton(
         appearance: television ? BarAppearance.standard : BarAppearance.plain,
         icon: Icons.public_rounded,
+        iconWidget: ImageIcon(
+          const AssetImage('assets/icons/source-switch.png'),
+          size: television ? 20 : 23,
+        ),
         tooltip: tr('切换站源'),
         onPressed: () => onSwitchSource(anchor),
       ),

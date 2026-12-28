@@ -2,7 +2,7 @@ enum DockStyle { floating, classic }
 
 enum DockMaterial { solid, frosted, liquidGlass }
 
-const dockOpacityMin = 0.2;
+const dockOpacityMin = 0.0;
 const dockOpacityMax = 1.0;
 const dockDefaultSolidOpacity = 1.0;
 const dockDefaultFrostedOpacity = 0.72;

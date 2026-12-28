@@ -22,6 +22,8 @@ import '../widgets/motion/motion_widgets.dart';
 import '../widgets/search_field.dart';
 import '../widgets/status_view.dart';
 
+enum _SearchScope { current, all }
+
 class SearchPage extends StatefulWidget {
   const SearchPage({
     super.key,
@@ -58,6 +60,10 @@ class _SearchPageState extends State<SearchPage> {
   int _suggestion = 0;
   final _shownSuggestions = <Object>{};
   bool _ready = false;
+  var _scope = _SearchScope.current;
+  var _globalLoading = false;
+  var _globalGeneration = 0;
+  var _globalResults = const <_GlobalSearchGroup>[];
 
   @override
   void didChangeDependencies() {
@@ -73,6 +79,7 @@ class _SearchPageState extends State<SearchPage> {
   void dispose() {
     _debounce?.cancel();
     _suggestion++;
+    _globalGeneration++;
     unawaited(_repository.cancelSuggestions());
     _results?.dispose();
     _controller.dispose();
@@ -93,6 +100,72 @@ class _SearchPageState extends State<SearchPage> {
     unawaited(results.reload());
   }
 
+  void _loadGlobalResults(String query) {
+    final generation = ++_globalGeneration;
+    final sites = widget.store.sources;
+    _results?.dispose();
+    _results = null;
+    setState(() {
+      _globalLoading = true;
+      _globalResults = const [];
+    });
+    if (sites.isEmpty) {
+      setState(() => _globalLoading = false);
+      return;
+    }
+    unawaited(() async {
+      final results = await Future.wait<_GlobalSearchGroup>([
+        for (final site in sites)
+          () async {
+            try {
+              final page = await SourceCatalog(_repository, site).search(query);
+              return _GlobalSearchGroup(site, items: page.items);
+            } catch (failure) {
+              return _GlobalSearchGroup(site, error: '$failure');
+            }
+          }(),
+      ]);
+      if (!mounted || generation != _globalGeneration) return;
+      setState(() {
+        _globalLoading = false;
+        _globalResults = List.unmodifiable(results);
+      });
+    }());
+  }
+
+  Future<void> _chooseScope(BuildContext context) async {
+    final choice = await showChoicePanel<_SearchScope>(
+      context: context,
+      title: tr('搜索范围'),
+      options: [
+        ChoiceOption(_SearchScope.current, tr('本站搜索')),
+        ChoiceOption(_SearchScope.all, tr('全站搜索')),
+      ],
+      selected: _scope,
+      grid: const ChoiceGrid(
+        phone: 2,
+        wide: 2,
+        television: 2,
+        wideWidth: 360,
+        televisionWidth: 320,
+      ),
+    );
+    if (!mounted || choice == null || choice == _scope) return;
+    final query = _controller.text.trim();
+    _globalGeneration++;
+    _results?.dispose();
+    _results = null;
+    setState(() {
+      _scope = choice;
+      _category = CatalogCategory.all.id;
+      _suggestions = const [];
+      _submitted = '';
+      _globalLoading = false;
+      _globalResults = const [];
+    });
+    if (query.isNotEmpty) _submit(query);
+  }
+
   void _submit(String text) {
     final query = text.trim();
     if (query.isEmpty) return;
@@ -105,11 +178,19 @@ class _SearchPageState extends State<SearchPage> {
           .rememberSearch(query, source: widget.source.id)
           .catchError((Object _) {}),
     );
-    _loadResults(query, _category);
-    setState(() {
-      _submitted = query;
-      _suggestions = const [];
-    });
+    if (_scope == _SearchScope.all) {
+      setState(() {
+        _submitted = query;
+        _suggestions = const [];
+      });
+      _loadGlobalResults(query);
+    } else {
+      _loadResults(query, _category);
+      setState(() {
+        _submitted = query;
+        _suggestions = const [];
+      });
+    }
   }
 
   void _selectCategory(String id) {
@@ -160,7 +241,9 @@ class _SearchPageState extends State<SearchPage> {
     _debounce?.cancel();
     final query = text.trim();
     final generation = ++_suggestion;
-    if (!widget.source.searchSuggestions || query.isEmpty) {
+    if (_scope == _SearchScope.all ||
+        !widget.source.searchSuggestions ||
+        query.isEmpty) {
       setState(() => _suggestions = const []);
       return;
     }
@@ -179,18 +262,21 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final field = SearchField(
-      hint: tr('在 {0} 中搜索', [widget.source.name]),
+      hint: _scope == _SearchScope.all
+          ? tr('在全部站源中搜索')
+          : tr('在 {0} 中搜索', [widget.source.name]),
       controller: _controller,
       focusNode: _focus,
       autofocus: widget.query.isEmpty,
       onChanged: _changed,
       onSubmitted: _submit,
+      onPrefixTap: () => _chooseScope(context),
       letterKeyboard: widget.store.televisionKeyboard,
       matches: widget.source.searchSuggestions
           ? (query) => _repository.suggestions(widget.source.id, query)
           : null,
     );
-    final tabs = _categoryTabs(context);
+    final tabs = _scope == _SearchScope.all ? null : _categoryTabs(context);
     if (AppScope.of(context).television) {
       return Scaffold(
         body: Column(
@@ -258,6 +344,7 @@ class _SearchPageState extends State<SearchPage> {
         ],
       );
     }
+    if (_scope == _SearchScope.all) return _allSourcesBody(context);
     final results = _results;
     if (results == null) {
       return KeyedSubtree(
@@ -329,6 +416,114 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  Widget _allSourcesBody(BuildContext context) {
+    final television = AppScope.of(context).television;
+    if (_submitted.isEmpty) return _recent(context);
+    if (_globalLoading && _globalResults.isEmpty) {
+      return StatusView.loading(
+        key: const ValueKey('global-loading'),
+        title: tr('正在搜索全站'),
+      );
+    }
+    if (_globalResults.isEmpty) {
+      return StatusView(
+        key: const ValueKey('global-empty'),
+        title: tr('这个用户没有可切换的站源'),
+        message: tr('请先在站源设置中启用站源'),
+        icon: Icons.search_off_rounded,
+      );
+    }
+    final total = _globalResults.fold<int>(
+      0,
+      (sum, group) => sum + group.items.length,
+    );
+    if (total == 0 && _globalResults.every((group) => group.error.isEmpty)) {
+      return StatusView(
+        key: const ValueKey('global-empty'),
+        title: tr('没有找到「{0}」', [_submitted]),
+        message: tr('已在 {0} 个站源中搜索', [_globalResults.length]),
+        icon: Icons.search_off_rounded,
+      );
+    }
+    final inset = television
+        ? televisionInset
+        : AppScope.formFactorOf(context) == FormFactor.phone
+        ? 16.0
+        : 24.0;
+    return ListenableBuilder(
+      key: ValueKey(('global-results', _submitted, _globalResults.length)),
+      listenable: widget.store,
+      builder: (context, _) => CustomScrollView(
+        dragStartBehavior: AppScope.dragStartOf(context),
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(inset, television ? 16 : 8, inset, 4),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                tr('已搜索 {0} 个站源 · 找到 {1} 个结果', [_globalResults.length, total]),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          for (final group in _globalResults) ...[
+            if (group.error.isNotEmpty)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    tr('{0}：{1}', [group.site.name, group.error]),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
+            if (group.items.isNotEmpty) ...[
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(inset, 14, inset, 2),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          group.site.name,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        tr('{0} 条', [group.items.length]),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                sliver: DramaSliverGrid(
+                  items: group.items,
+                  watchedOf: (drama) => widget.store.watched(drama.id) != null,
+                  autofocus: television,
+                  onOpen: _open,
+                  onMore: (drama) => quickFollow(context, widget.store, drama),
+                ),
+              ),
+            ],
+          ],
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(inset, 8, inset, television ? 27 : 16),
+            sliver: const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _recent(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
     builder: (context, _) {
@@ -341,7 +536,9 @@ class _SearchPageState extends State<SearchPage> {
     if (recent.isEmpty) {
       return StatusView(
         key: const ValueKey('empty'),
-        title: tr('在 {0} 中搜索', [widget.source.name]),
+        title: _scope == _SearchScope.all
+            ? tr('全站搜索')
+            : tr('在 {0} 中搜索', [widget.source.name]),
         message: tr('输入剧名或关键词'),
         icon: Icons.search_rounded,
       );
@@ -403,4 +600,11 @@ class _SearchPageState extends State<SearchPage> {
       ],
     );
   }
+}
+
+class _GlobalSearchGroup {
+  const _GlobalSearchGroup(this.site, {this.items = const [], this.error = ''});
+  final SourceSite site;
+  final List<Drama> items;
+  final String error;
 }

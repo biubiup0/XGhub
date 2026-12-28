@@ -8,6 +8,7 @@ import '../app_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
+import '../widgets/slider_tile.dart';
 import 'settings_rows.dart';
 import 'translation_tile.dart';
 
@@ -132,11 +133,37 @@ class AppearanceSettings extends StatelessWidget {
           ),
       ],
     );
+    final dock = _Section(
+      title: tr('底栏'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: SliderTile(
+            title: tr('底栏透明度'),
+            subtitle: tr('0 为完全透明，100 为不透明'),
+            value: (store.dockPreferences.opacity * 100).clamp(0, 100),
+            min: 0,
+            max: 100,
+            divisions: 100,
+            label: (value) => '${value.round()}%',
+            onChanged: (value) => saveSetting(
+              context,
+              () => store.setDockPreferences(
+                store.dockPreferences.withOpacity(value / 100),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
     return LayoutBuilder(
       builder: (context, box) {
         final gap = (box.maxWidth * .016).clamp(12.0, 32.0);
         if (box.maxWidth < 920) {
-          return Column(spacing: gap, children: [theme, interface, content]);
+          return Column(
+            spacing: gap,
+            children: [theme, interface, content, dock],
+          );
         }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +172,7 @@ class AppearanceSettings extends StatelessWidget {
             Expanded(flex: 6, child: theme),
             Expanded(
               flex: 5,
-              child: Column(spacing: gap, children: [interface, content]),
+              child: Column(spacing: gap, children: [interface, content, dock]),
             ),
           ],
         );

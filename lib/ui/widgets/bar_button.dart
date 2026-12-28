@@ -11,11 +11,13 @@ class BarButton extends StatelessWidget {
   const BarButton({
     super.key,
     required this.icon,
+    this.iconWidget,
     this.appearance = BarAppearance.standard,
     required this.tooltip,
     required this.onPressed,
   });
   final IconData icon;
+  final Widget? iconWidget;
   final BarAppearance appearance;
   final String tooltip;
   final VoidCallback? onPressed;
@@ -29,14 +31,16 @@ class BarButton extends StatelessWidget {
     final button = IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(
-        icon,
-        size: television
-            ? 20
-            : standard
-            ? 22
-            : 23,
-      ),
+      icon:
+          iconWidget ??
+          Icon(
+            icon,
+            size: television
+                ? 20
+                : standard
+                ? 22
+                : 23,
+          ),
       style: IconButton.styleFrom(
         fixedSize: television ? const Size.square(40) : null,
         minimumSize: television ? const Size.square(40) : null,

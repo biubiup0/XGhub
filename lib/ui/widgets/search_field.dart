@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../app_language.dart';
 import '../../native_text_input.dart';
 import '../app_scope.dart';
 import '../theme/app_theme.dart';
@@ -18,6 +19,7 @@ class SearchField extends StatelessWidget {
     this.height = 44,
     this.letterKeyboard = false,
     this.matches,
+    this.onPrefixTap,
   });
   final String hint;
   final ValueChanged<String> onSubmitted;
@@ -28,6 +30,7 @@ class SearchField extends StatelessWidget {
   final double height;
   final bool letterKeyboard;
   final TitleMatches? matches;
+  final VoidCallback? onPrefixTap;
 
   InputDecoration _decoration(ColorScheme colors) {
     return InputDecoration(
@@ -36,11 +39,20 @@ class SearchField extends StatelessWidget {
       filled: true,
       fillColor: colors.surfaceContainer,
       contentPadding: EdgeInsets.zero,
-      prefixIcon: Icon(
-        Icons.search_rounded,
-        size: 20,
-        color: colors.onSurfaceVariant,
-      ),
+      prefixIcon: onPrefixTap == null
+          ? Icon(Icons.search_rounded, size: 20, color: colors.onSurfaceVariant)
+          : IconButton(
+              onPressed: onPrefixTap,
+              tooltip: tr('搜索范围'),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              icon: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
       border: const SmoothInputBorder(borderSide: BorderSide.none),
       focusedBorder: SmoothInputBorder(
         borderSide: BorderSide(color: colors.primary, width: 1.5),
