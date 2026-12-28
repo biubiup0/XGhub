@@ -123,13 +123,13 @@ class ExplorePageState extends State<ExplorePage> {
   void _open(
     Drama drama, {
     bool autoplay = false,
-    List<DramaSeason> seasonHints = const [],
+    bool hideSeasonChooser = false,
   }) => openDramaDetail(
     context,
     widget.store,
     drama,
     autoplay: autoplay,
-    seasonHints: seasonHints,
+    hideSeasonChooser: hideSeasonChooser,
   );
 
   String _tabName(CatalogCategory tab) =>
@@ -561,6 +561,27 @@ class ExplorePageState extends State<ExplorePage> {
     );
   }
 
+  Future<void> _chooseSeries(DramaSeriesGroup group) async {
+    final choice = await showChoicePanel<Drama>(
+      context: context,
+      title: group.title,
+      options: [
+        for (final season in group.seasons)
+          ChoiceOption(season.drama, season.drama.title),
+      ],
+      selected: null,
+      grid: const ChoiceGrid(
+        phone: 1,
+        wide: 1,
+        television: 1,
+        wideWidth: 420,
+        televisionWidth: 400,
+      ),
+    );
+    if (!mounted || choice == null) return;
+    _open(choice, hideSeasonChooser: true);
+  }
+
   Widget _grid(
     ExploreFeed explore,
     CatalogCategory tab,
@@ -625,10 +646,14 @@ class ExplorePageState extends State<ExplorePage> {
                 television && hero == null && ShellForeground.of(context),
             showScore: tab.id != recommendTab.id,
             exploreBlur: true,
-            onOpen: (drama) => _open(
-              drama,
-              seasonHints: seriesById[drama.id]?.seasons ?? const [],
-            ),
+            onOpen: (drama) {
+              final group = seriesById[drama.id];
+              if (group != null && group.seasons.isNotEmpty) {
+                unawaited(_chooseSeries(group));
+              } else {
+                _open(drama);
+              }
+            },
             onMore: (drama) => quickFollow(context, widget.store, drama),
           ),
         ),

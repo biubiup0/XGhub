@@ -170,12 +170,14 @@ Future<void> openDramaDetail(
   Drama drama, {
   bool autoplay = false,
   List<DramaSeason> seasonHints = const [],
+  bool hideSeasonChooser = false,
 }) {
   Widget page(BuildContext context) => DetailPage(
     store: store,
     drama: drama,
     autoplay: autoplay,
     seasonHints: seasonHints,
+    hideSeasonChooser: hideSeasonChooser,
   );
 
   if (AppScope.formFactorOf(context) == FormFactor.window &&
@@ -195,11 +197,13 @@ class DetailPage extends StatefulWidget {
     required this.drama,
     this.autoplay = false,
     this.seasonHints = const [],
+    this.hideSeasonChooser = false,
   });
   final LocalStore store;
   final Drama drama;
   final bool autoplay;
   final List<DramaSeason> seasonHints;
+  final bool hideSeasonChooser;
 
   @override
   State<DetailPage> createState() => _DetailPageState();
@@ -239,6 +243,7 @@ class _DetailPageState extends State<DetailPage> {
       widget.store,
       widget.drama,
       seasonHints: widget.seasonHints,
+      hideSeasonChooser: widget.hideSeasonChooser,
     )..addListener(_detailsChanged);
   }
 

@@ -16,6 +16,7 @@ class DramaDetails extends ChangeNotifier {
     this.store,
     Drama drama, {
     List<DramaSeason> seasonHints = const [],
+    this.hideSeasonChooser = false,
   }) : _drama = repository.catalogUpdates.current(drama),
        _epoch = store.profileEpoch {
     _seasonHints = seasonHints;
@@ -30,6 +31,7 @@ class DramaDetails extends ChangeNotifier {
   List<Episode> _episodes = const [];
   List<DramaSeason> _seasons = const [];
   List<DramaSeason> _seasonHints = const [];
+  final bool hideSeasonChooser;
   String _warning = '';
   String? _error;
   String _errorCode = '';
@@ -43,6 +45,7 @@ class DramaDetails extends ChangeNotifier {
   List<Episode> get episodes => _episodes;
   List<DramaSeason> get seasons => _seasons;
   bool get showSeasons =>
+      !hideSeasonChooser &&
       _seasons.isNotEmpty &&
       (_seasonHints.length > 1 || dramaTitleHasSeason(_drama.title));
   List<DramaSeason> get displaySeasons => showSeasons ? _seasons : const [];

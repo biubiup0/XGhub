@@ -258,8 +258,12 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  void _open(Drama drama, {List<DramaSeason> seasonHints = const []}) =>
-      openDramaDetail(context, widget.store, drama, seasonHints: seasonHints);
+  void _open(Drama drama, {bool hideSeasonChooser = false}) => openDramaDetail(
+    context,
+    widget.store,
+    drama,
+    hideSeasonChooser: hideSeasonChooser,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -409,10 +413,23 @@ class _SearchPageState extends State<SearchPage> {
                   );
                 },
                 autofocus: television,
-                onOpen: (drama) => _open(
-                  drama,
-                  seasonHints: seriesById[drama.id]?.seasons ?? const [],
-                ),
+                cornerBadgeOf: (drama) =>
+                    (seriesById[drama.id]?.seasons.isNotEmpty ?? false)
+                    ? tr('合并')
+                    : null,
+                onOpen: (drama) {
+                  final group = seriesById[drama.id];
+                  if (group != null && group.seasons.isNotEmpty) {
+                    unawaited(
+                      _chooseSeries(group.title, [
+                        for (final season in group.seasons)
+                          _SeriesChoice(season.drama, season.drama.title),
+                      ]),
+                    );
+                  } else {
+                    _open(drama);
+                  }
+                },
                 onMore: (drama) => quickFollow(context, widget.store, drama),
               ),
             ),
@@ -479,15 +496,21 @@ class _SearchPageState extends State<SearchPage> {
             bucket.variants.add(_GlobalSeriesVariant(source.site.name, group));
           }
         }
-        final series = [
-          for (final bucket in buckets.values)
+        final series = <_GlobalSeries>[];
+        for (final bucket in buckets.values) {
+          final merged =
+              bucket.variants.length > 1 ||
+              bucket.variants.any(
+                (variant) => variant.group.seasons.isNotEmpty,
+              );
+          final lead = bucket.variants.first.group.drama;
+          series.add(
             _GlobalSeries(
-              drama: bucket.variants.first.group.drama.copyWith(
-                title: bucket.title,
-              ),
+              drama: merged ? lead.copyWith(title: bucket.title) : lead,
               variants: List.unmodifiable(bucket.variants),
             ),
-        ];
+          );
+        }
         final byId = {for (final item in series) item.drama.id: item};
         return CustomScrollView(
           dragStartBehavior: AppScope.dragStartOf(context),
@@ -541,6 +564,8 @@ class _SearchPageState extends State<SearchPage> {
                     );
                   },
                   autofocus: television,
+                  cornerBadgeOf: (drama) =>
+                      byId[drama.id]?.merged == true ? tr('合并') : null,
                   onOpen: (drama) {
                     final entry = byId[drama.id];
                     if (entry != null) {
@@ -569,44 +594,41 @@ class _SearchPageState extends State<SearchPage> {
     BuildContext context,
     _GlobalSeries series,
   ) async {
-    final variants = series.variants;
-    if (variants.length == 1) {
-      final group = variants.single.group;
-      _open(series.drama, seasonHints: group.seasons);
+    if (!series.merged) {
+      _open(series.drama);
       return;
     }
-    final options = <ChoiceOption<_GlobalSeriesChoice>>[];
-    for (final variant in variants) {
+    final multipleSources = series.variants.length > 1;
+    final choices = <_SeriesChoice>[];
+    for (final variant in series.variants) {
       final group = variant.group;
-      if (group.seasons.isNotEmpty) {
-        for (final season in group.seasons) {
-          options.add(
-            ChoiceOption(
-              _GlobalSeriesChoice(season.drama, group.seasons),
-              _seriesChoiceLabel(variant.sourceName, season.number),
-            ),
-          );
-        }
-      } else {
-        final number = dramaSeriesSeasonNumber(group.drama.title);
-        options.add(
-          ChoiceOption(
-            _GlobalSeriesChoice(group.drama, const []),
-            number == null
-                ? variant.sourceName
-                : _seriesChoiceLabel(variant.sourceName, number),
+      final dramas = group.seasons.isNotEmpty
+          ? [for (final season in group.seasons) season.drama]
+          : [group.drama];
+      for (final drama in dramas) {
+        choices.add(
+          _SeriesChoice(
+            drama,
+            multipleSources
+                ? '${variant.sourceName} · ${drama.title}'
+                : drama.title,
           ),
         );
       }
     }
-    if (options.isEmpty) {
-      _open(series.drama);
+    await _chooseSeries(series.drama.title, choices);
+  }
+
+  Future<void> _chooseSeries(String title, List<_SeriesChoice> choices) async {
+    if (choices.isEmpty) return;
+    if (choices.length == 1) {
+      _open(choices.single.drama, hideSeasonChooser: true);
       return;
     }
-    final choice = await showChoicePanel<_GlobalSeriesChoice>(
+    final choice = await showChoicePanel<_SeriesChoice>(
       context: context,
-      title: series.drama.title,
-      options: options,
+      title: title,
+      options: [for (final item in choices) ChoiceOption(item, item.label)],
       selected: null,
       grid: const ChoiceGrid(
         phone: 1,
@@ -617,11 +639,8 @@ class _SearchPageState extends State<SearchPage> {
       ),
     );
     if (!mounted || choice == null) return;
-    _open(choice.drama, seasonHints: choice.seasonHints);
+    _open(choice.drama, hideSeasonChooser: true);
   }
-
-  String _seriesChoiceLabel(String source, int season) =>
-      tr('{0} · 第{1}季', [source, season]);
 
   Widget _recent(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
@@ -724,10 +743,14 @@ class _GlobalSeries {
   const _GlobalSeries({required this.drama, required this.variants});
   final Drama drama;
   final List<_GlobalSeriesVariant> variants;
+
+  bool get merged =>
+      variants.length > 1 ||
+      variants.any((variant) => variant.group.seasons.isNotEmpty);
 }
 
-class _GlobalSeriesChoice {
-  const _GlobalSeriesChoice(this.drama, this.seasonHints);
+class _SeriesChoice {
+  const _SeriesChoice(this.drama, this.label);
   final Drama drama;
-  final List<DramaSeason> seasonHints;
+  final String label;
 }

@@ -168,8 +168,10 @@ class DramaSliverGrid extends StatefulWidget {
     this.entered,
     this.showScore = false,
     this.exploreBlur = false,
+    this.cornerBadgeOf,
   });
   final bool exploreBlur;
+  final String? Function(Drama drama)? cornerBadgeOf;
   final List<Drama> items;
   final ValueChanged<Drama> onOpen;
   final ValueChanged<Drama>? onMore;
@@ -208,6 +210,7 @@ class _DramaSliverGridState extends State<DramaSliverGrid> {
           autofocus: widget.autofocus && index == 0,
           showScore: widget.showScore,
           exploreBlur: widget.exploreBlur,
+          cornerBadge: widget.cornerBadgeOf?.call(drama),
           onTap: () => widget.onOpen(drama),
           onMore: widget.onMore == null ? null : () => widget.onMore!(drama),
         ),
