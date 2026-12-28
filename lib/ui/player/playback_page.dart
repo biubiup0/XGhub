@@ -81,7 +81,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
     _session.setForeground(
       playerVisible(WidgetsBinding.instance.lifecycleState),
     );
-    _startupLoaded = _session.ready || _session.error != null;
+    _startupLoaded = _readyForPlayer();
     _session.addListener(_changed);
     widget.store.addListener(_sync);
     _padFullscreen.addListener(_padFullscreenChanged);
@@ -152,12 +152,20 @@ class _PlaybackPageState extends State<PlaybackPage> {
     super.dispose();
   }
 
+  bool _readyForPlayer() {
+    final session = _session;
+    if (session.error != null) return true;
+    return session.ready &&
+        (session.audio || session.aspectKnown) &&
+        session.player.state.position > Duration.zero;
+  }
+
   void _changed() {
     _bind();
     _sync();
     final wide = _measure();
     final audio = _session.audio;
-    final loaded = _session.ready || _session.error != null;
+    final loaded = _readyForPlayer();
     if (wide != _wideVideo || audio != _audio || loaded != _startupLoaded) {
       setState(() {
         _wideVideo = wide;
@@ -199,6 +207,13 @@ class _PlaybackPageState extends State<PlaybackPage> {
       ],
     ]) {
       _playbackStreams.add(changes.listen((_) => _sync()));
+    }
+    if (!_startupLoaded) {
+      _playbackStreams.add(
+        stream.position.listen((_) {
+          if (!_startupLoaded) _changed();
+        }),
+      );
     }
   }
 
