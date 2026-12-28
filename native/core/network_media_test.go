@@ -2,7 +2,10 @@ package core
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +43,40 @@ func TestMediaCredentialsOmitFetchMetadata(t *testing.T) {
 	}
 	if !moduleMedia(media.providerMedia()).Credentials.OmitFetchMetadata {
 		t.Fatal("回传给模块时丢失 omitFetchMetadata")
+	}
+}
+
+func TestMediaRequestRetriesGatewayTimeoutOnce(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		attempts++
+		if attempts == 1 {
+			http.Error(writer, "gateway timeout", http.StatusGatewayTimeout)
+			return
+		}
+		_, _ = writer.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	downloader := &Downloader{client: server.Client()}
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/index.m3u8", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := downloader.doMediaRequestWithClient(request, server.Client())
+	if err != nil {
+		t.Fatalf("transient 504 should be retried: %v", err)
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || string(body) != "ok" || attempts != 2 {
+		t.Fatalf("unexpected retry result: status=%d body=%q attempts=%d", response.StatusCode, body, attempts)
+	}
+}
+
+func TestRegionDeniedResponseExplainsBlock(t *testing.T) {
+	response := &http.Response{Header: make(http.Header)}
+	reason := catalogResponseBlockReason(response, []byte("The region has been denied."))
+	if !strings.Contains(reason, "地区") {
+		t.Fatalf("expected region-denied explanation, got %q", reason)
 	}
 }

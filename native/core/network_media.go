@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func mediaRequestHeaders(request *http.Request, referer string) {
@@ -37,8 +38,10 @@ func (d *Downloader) doMediaRequestWithClient(request *http.Request, client *htt
 	}
 	authorizer := d.mediaAuthorizer(request.URL)
 	authorization := ""
-	for attempt := 0; attempt < 2; attempt++ {
-		if authorizer != nil {
+	authAttempts := 0
+	retries := 0
+	for {
+		if authorizer != nil && authAttempts < 2 {
 			header, value, err := authorizer.MediaAuthorization(request.Context(), request.URL, request.Header.Get("Referer"))
 			if err != nil {
 				return nil, fmt.Errorf("获取播放凭证失败: %w", err)
@@ -48,12 +51,17 @@ func (d *Downloader) doMediaRequestWithClient(request *http.Request, client *htt
 		}
 		response, err := client.Do(request)
 		if err != nil {
+			if retries == 0 && request.Context().Err() == nil && waitMediaRetry(request.Context(), 400*time.Millisecond) {
+				retries++
+				continue
+			}
 			if shouldResetOnTransportError(request.Context(), err) {
 				d.resetClientConnections(client)
 			}
 			return nil, err
 		}
-		if authorizer != nil && attempt == 0 && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden) {
+		if authorizer != nil && authAttempts == 0 && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden) {
+			authAttempts++
 			body, readErr := io.ReadAll(io.LimitReader(response.Body, 64<<10))
 			response.Body.Close()
 			if readErr == nil && catalogResponseBlockReason(response, body) == "" {
@@ -62,12 +70,20 @@ func (d *Downloader) doMediaRequestWithClient(request *http.Request, client *htt
 			}
 			response.Body = io.NopCloser(bytes.NewReader(body))
 		}
+		if retries == 0 && isRetryableMediaStatus(response.StatusCode) && request.Context().Err() == nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+			response.Body.Close()
+			if retries == 0 && waitMediaRetry(request.Context(), 400*time.Millisecond) {
+				retries++
+				continue
+			}
+			return nil, fmt.Errorf("媒体请求暂时失败（HTTP %d）", response.StatusCode)
+		}
 		if d.limiter != nil {
 			d.limiter.observeMedia(request, response)
 		}
 		return response, nil
 	}
-	return nil, errors.New("播放凭证刷新失败")
 }
 
 func (d *Downloader) fetchMediaPlaylist(ctx context.Context, address, referer string) (string, string, error) {
@@ -100,4 +116,19 @@ func (d *Downloader) fetchMediaPlaylist(ctx context.Context, address, referer st
 		finalURL = response.Request.URL.String()
 	}
 	return text, finalURL, nil
+}
+
+func isRetryableMediaStatus(status int) bool {
+	return status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+}
+
+func waitMediaRetry(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
 }

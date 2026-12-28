@@ -20,6 +20,7 @@ import 'landscape_player_page.dart';
 import 'mini_player.dart';
 import 'playback_handle.dart';
 import 'player_page.dart';
+import 'player_video.dart';
 import 'portrait_player_page.dart';
 import 'television_player_page.dart';
 import 'window_fullscreen.dart';
@@ -478,7 +479,19 @@ class _PlaybackPageState extends State<PlaybackPage> {
         : _pip.shown || _pip.leaving && live.size != _media?.size;
     if (!shown || _media == null) _media = live;
     final loading = !_startupLoaded && !shown;
-    final page = Stack(
+    if (loading) {
+      // Warm only the video surface under the opaque loader. Building the full
+      // player UI here changes orientation and system bars, which can make the
+      // loading layout visibly jump before the first frame appears.
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          PlayerVideo(handle: widget.handle, player: _session.player),
+          PlaybackPreparing(drama: _session.detail.drama),
+        ],
+      );
+    }
+    return Stack(
       fit: StackFit.expand,
       children: [
         FocusScope(
@@ -516,17 +529,6 @@ class _PlaybackPageState extends State<PlaybackPage> {
                   onClose: () => unawaited(_close()),
                 )
               : PictureInPictureView(handle: widget.handle),
-      ],
-    );
-    if (!loading) return page;
-    // Build the real player page underneath the opaque spinner before showing
-    // it. That lets the video surface attach and warm up while the user only
-    // sees the loading indicator, so playback is not black for seconds after.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ExcludeFocus(child: IgnorePointer(child: page)),
-        PlaybackPreparing(drama: _session.detail.drama),
       ],
     );
   }

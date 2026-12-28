@@ -43,6 +43,9 @@ func catalogResponseBlockReason(response *http.Response, body []byte) string {
 	} else if strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") || strings.Contains(page, "_cf_chl_opt") || strings.Contains(page, "<title>just a moment") && strings.Contains(page, "cloudflare") {
 		reason = "站点要求浏览器验证，当前请求无法通过"
 	}
+	if reason == "" && strings.Contains(page, "region has been denied") {
+		reason = "资源站限制了当前网络地区的访问，请切换网络或代理后重试"
+	}
 	return reason
 }
 
