@@ -41,6 +41,7 @@
 - 长时暂停后仍会卡 20 秒再恢复：恢复前现在完整清理音频队列（`ao=null` → 等 null → `ao=opensles` → 等就绪）再取消暂停；已用 70 秒后台真机验证，日志出现 `Audio queue cleared before resuming`，未再出现停滞检测。
 - 模块手动上传可用：在 OHOS 上改用系统 DocumentViewPicker 选 .zip（MethodChannel `duanju/file_picker`），复制到 cache 后走原 prepareModule 安装；真机验证选择 koreanbj zip 后正常弹出更新确认。
 - 鸿蒙横屏视频播放页（全屏及非全屏）支持滑动调亮度/音量：左半屏上下滑调窗口亮度、右半屏上下滑调系统媒体音量（注册 `duanju/device` 通道，补 `ACCESS_NOTIFICATION_POLICY` 权限）；非全屏同用 `levelsEnabled` 放开亮度/音量手势。真机验证右侧滑动系统音量从 7 调到 4，非全屏左侧亮度从 0.16 升到 0.4+。
+- 音量等于 0 时右半屏滑动无反应：平台通道用 `invokeMethod<double>` 接收，系统返回整数 0 时 Dart 类型转换抛错被吞掉；改用 `invokeMethod<num>` 再转 double，音量 0→8 实测通过。
 - 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅、底栏显示历史等选项。
 
 ### 发现页封面

@@ -160,7 +160,8 @@ class AppDevice {
 
   static Future<double?> brightness() async {
     try {
-      return await channel.invokeMethod<double>('getBrightness');
+      final value = await channel.invokeMethod<num>('getBrightness');
+      return value?.toDouble();
     } catch (_) {
       return null;
     }
@@ -180,7 +181,8 @@ class AppDevice {
 
   static Future<double?> volume() async {
     try {
-      return await channel.invokeMethod<double>('volume');
+      final value = await channel.invokeMethod<num>('volume');
+      return value?.toDouble();
     } catch (_) {
       return null;
     }
