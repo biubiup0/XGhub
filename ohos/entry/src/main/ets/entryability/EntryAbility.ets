@@ -152,29 +152,21 @@ export default class EntryAbility extends FlutterAbility {
     }
   }
 
-  private availableBiometricTypes(): userAuth.UserAuthType[] {
-    const available: userAuth.UserAuthType[] = [];
-    const candidates: userAuth.UserAuthType[] = [
-      userAuth.UserAuthType.FINGERPRINT,
-      userAuth.UserAuthType.FACE,
-    ];
-    for (const authType of candidates) {
-      try {
-        userAuth.getAvailableStatus(authType, userAuth.AuthTrustLevel.ATL2);
-        available.push(authType);
-      } catch (_) {
-        // Not supported, not enrolled, or permission unavailable: fall back to PIN.
-      }
+  private fingerprintAvailable(): boolean {
+    try {
+      userAuth.getAvailableStatus(
+        userAuth.UserAuthType.FINGERPRINT,
+        userAuth.AuthTrustLevel.ATL2,
+      );
+      return true;
+    } catch (_) {
+      // Not supported, not enrolled, or permission unavailable: fall back to PIN.
+      return false;
     }
-    return available;
   }
 
   private getBiometricSupport(result: MethodResult): void {
-    const types = this.availableBiometricTypes();
-    result.success({
-      'face': types.indexOf(userAuth.UserAuthType.FACE) >= 0,
-      'fingerprint': types.indexOf(userAuth.UserAuthType.FINGERPRINT) >= 0,
-    });
+    result.success({'fingerprint': this.fingerprintAvailable()});
   }
 
   private async authenticateBiometric(call: MethodCall, result: MethodResult): Promise<void> {
@@ -182,8 +174,7 @@ export default class EntryAbility extends FlutterAbility {
     const title = requestedTitle && requestedTitle.trim().length > 0
       ? requestedTitle.trim()
       : '验证管理员身份';
-    const types = this.availableBiometricTypes();
-    if (types.length === 0) {
+    if (!this.fingerprintAvailable()) {
       result.success({'authenticated': false, 'unavailable': true});
       return;
     }
@@ -192,8 +183,7 @@ export default class EntryAbility extends FlutterAbility {
       const challenge = (await cryptoFramework.createRandom().generateRandom(32)).data;
       const authParam: userAuth.AuthParam = {
         challenge: challenge,
-        // The system auth widget accepts only one biometric type at a time.
-        authType: [types[0]],
+        authType: [userAuth.UserAuthType.FINGERPRINT],
         authTrustLevel: userAuth.AuthTrustLevel.ATL2,
       };
       const widgetParam: userAuth.WidgetParam = {'title': title};

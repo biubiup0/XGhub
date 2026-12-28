@@ -39,44 +39,33 @@ Future<void> switchToProfile(
     await saveSetting(context, () => store.switchProfile(profile.id));
     return;
   }
-  final biometric = profile.admin
-      ? await BiometricAuth.support()
-      : BiometricSupport.none;
+  String? hint;
+  if (profile.admin && store.fingerprintUnlock) {
+    final support = await BiometricAuth.support();
+    if (!context.mounted) return;
+    if (support.available) {
+      final outcome = await BiometricAuth.authenticate(title: tr('验证管理员身份'));
+      if (!context.mounted) return;
+      if (outcome == BiometricAuthOutcome.success) {
+        await saveSetting(
+          context,
+          () => store.switchProfile(profile.id, fingerprintVerified: true),
+        );
+        return;
+      }
+      hint = outcome == BiometricAuthOutcome.failed
+          ? tr('指纹验证未通过，请输入管理员密码')
+          : tr('请输入管理员密码');
+    } else {
+      hint = tr('无法使用指纹验证，请输入管理员密码');
+    }
+  }
   if (!context.mounted) return;
-  final label = biometric.face
-      ? biometric.fingerprint
-            ? tr('人脸/指纹验证')
-            : tr('人脸识别')
-      : biometric.fingerprint
-      ? tr('指纹验证')
-      : null;
   await showPasswordDialog(
     context,
     title: tr('登录 {0}', [profile.name]),
-    helper: biometric.available ? tr('输入管理员密码，或使用人脸/指纹验证') : null,
+    helper: hint,
     onSubmit: (pin) => store.switchProfile(profile.id, pin: pin),
-    onBiometric: biometric.available
-        ? () async {
-            final outcome = await BiometricAuth.authenticate(
-              title: tr('验证管理员身份'),
-            );
-            if (outcome == BiometricAuthOutcome.success) {
-              await store.switchProfile(profile.id, biometricVerified: true);
-              return;
-            }
-            if (outcome == BiometricAuthOutcome.canceled) {
-              throw StateError(tr('已取消验证'));
-            }
-            if (outcome == BiometricAuthOutcome.unavailable) {
-              throw StateError(tr('设备不支持人脸或指纹验证'));
-            }
-            throw StateError(tr('人脸或指纹验证未通过'));
-          }
-        : null,
-    biometricLabel: label,
-    biometricIcon: biometric.face && !biometric.fingerprint
-        ? Icons.face_rounded
-        : Icons.fingerprint_rounded,
   );
 }
 

@@ -5,17 +5,16 @@ import 'package:flutter/services.dart';
 enum BiometricAuthOutcome { success, canceled, failed, unavailable }
 
 class BiometricSupport {
-  const BiometricSupport({this.face = false, this.fingerprint = false});
+  const BiometricSupport({this.fingerprint = false});
 
   static const none = BiometricSupport();
 
-  final bool face;
   final bool fingerprint;
 
-  bool get available => face || fingerprint;
+  bool get available => fingerprint;
 }
 
-/// HarmonyOS system biometric prompt used only for the protected-admin switch.
+/// HarmonyOS system fingerprint prompt used only for the protected-admin switch.
 class BiometricAuth {
   const BiometricAuth._();
 
@@ -29,10 +28,7 @@ class BiometricAuth {
       final data = await _channel.invokeMapMethod<String, dynamic>(
         'biometricSupport',
       );
-      return BiometricSupport(
-        face: data?['face'] == true,
-        fingerprint: data?['fingerprint'] == true,
-      );
+      return BiometricSupport(fingerprint: data?['fingerprint'] == true);
     } catch (_) {
       return BiometricSupport.none;
     }

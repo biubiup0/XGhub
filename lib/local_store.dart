@@ -54,6 +54,7 @@ const _backupFlagDefaults = {
   'blurCoversButton': true,
   'blurAllCovers': true,
   'smartBlurCovers': true,
+  'fingerprintUnlock': true,
   'checkUpdates': true,
   'exportAfterDownload': false,
   'deleteAfterAutoExport': false,
@@ -207,6 +208,7 @@ class LocalStore extends ChangeNotifier {
     blurCoversLaunch,
     blurAllCovers,
     smartBlurCovers,
+    fingerprintUnlock,
     incognitoBrowse,
     canBrowse,
     historyTab,
@@ -783,6 +785,7 @@ class LocalStore extends ChangeNotifier {
   };
   bool get blurAllCovers => _backupFlag('blurAllCovers');
   bool get smartBlurCovers => _backupFlag('smartBlurCovers');
+  bool get fingerprintUnlock => _backupFlag('fingerprintUnlock');
   bool get checkUpdates => _backupFlag('checkUpdates');
   bool get autoExport => _backupFlag('exportAfterDownload');
   bool get deleteAfterAutoExport => _backupFlag('deleteAfterAutoExport');
@@ -1175,6 +1178,8 @@ class LocalStore extends ChangeNotifier {
   Future<void> setBlurAllCovers(bool value) => _setting('blurAllCovers', value);
   Future<void> setSmartBlurCovers(bool value) =>
       _setting('smartBlurCovers', value);
+  Future<void> setFingerprintUnlock(bool value) =>
+      _setting('fingerprintUnlock', value);
   Future<void> setCheckUpdates(bool value) => _setting('checkUpdates', value);
   Future<void> setAutoExport(bool value) =>
       _setting('exportAfterDownload', value);
@@ -1672,13 +1677,13 @@ class LocalStore extends ChangeNotifier {
   Future<void> switchProfile(
     String id, {
     String pin = '',
-    bool biometricVerified = false,
+    bool fingerprintVerified = false,
   }) => _queue(() async {
     if (_configurationError != null) throw StateError(_configurationError!);
     final target = _profiles.firstWhere((profile) => profile.id == id);
-    if (biometricVerified) {
+    if (fingerprintVerified) {
       if (!target.admin || !target.protected) {
-        throw StateError(tr('该用户不支持生物识别验证'));
+        throw StateError(tr('该用户不支持指纹验证'));
       }
       _failures = 0;
       _retryAfter = DateTime(2000);

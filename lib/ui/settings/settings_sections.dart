@@ -444,6 +444,14 @@ class SettingsSection extends StatelessWidget {
             onChanged: (value) =>
                 saveSetting(context, () => store.setIncognitoBrowse(value)),
           ),
+          if (Platform.operatingSystem == 'ohos')
+            SwitchTile(
+              title: tr('指纹解锁'),
+              subtitle: tr('切换管理员时自动使用系统指纹验证，关闭后改用密码'),
+              value: store.fingerprintUnlock,
+              onChanged: (value) =>
+                  saveSetting(context, () => store.setFingerprintUnlock(value)),
+            ),
         ],
       ),
       if (!television)

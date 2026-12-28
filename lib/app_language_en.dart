@@ -1369,15 +1369,15 @@ const englishTexts = <String, String>{
   '智能模糊': 'Smart blur',
   '非限制级站源不显示模糊按钮，仅限制级站源显示':
       'Hide the blur button for non-restricted sources; show it only for restricted sources',
-  '该用户不支持生物识别验证': 'Biometric verification is not available for this user',
-  '人脸/指纹验证': 'Verify with face/fingerprint',
-  '人脸识别': 'Face verification',
-  '指纹验证': 'Fingerprint verification',
   '验证管理员身份': 'Verify administrator identity',
-  '已取消验证': 'Verification canceled',
-  '设备不支持人脸或指纹验证':
-      'This device does not support face or fingerprint verification',
-  '人脸或指纹验证未通过': 'Face or fingerprint verification failed',
-  '输入管理员密码，或使用人脸/指纹验证':
-      'Enter the administrator password or verify with face/fingerprint',
+
+  '该用户不支持指纹验证': 'Fingerprint verification is not available for this user',
+  '指纹解锁': 'Fingerprint unlock',
+  '切换管理员时自动使用系统指纹验证，关闭后改用密码':
+      'Use system fingerprint verification when switching the administrator; turn off to use the password instead',
+  '指纹验证未通过，请输入管理员密码':
+      'Fingerprint verification failed. Enter the administrator password.',
+  '请输入管理员密码': 'Enter the administrator password',
+  '无法使用指纹验证，请输入管理员密码':
+      'Fingerprint verification is unavailable. Enter the administrator password.',
 };
