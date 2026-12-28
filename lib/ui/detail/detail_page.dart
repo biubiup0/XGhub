@@ -473,9 +473,16 @@ class _DetailPageState extends State<DetailPage> {
     }
     _watching = true;
     _watched = handle;
-    final route = MaterialPageRoute<void>(
-      builder: (_) => PlaybackPage(store: widget.store, handle: handle),
-    );
+    final route = _curtain
+        ? PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) =>
+                PlaybackPage(store: widget.store, handle: handle),
+          )
+        : MaterialPageRoute<void>(
+            builder: (_) => PlaybackPage(store: widget.store, handle: handle),
+          );
     final closed = Navigator.of(context, rootNavigator: true).push(route);
     if (_curtain && !_direct) _liftCurtainAfter(route.animation!);
     await closed;
@@ -554,7 +561,7 @@ class _DetailPageState extends State<DetailPage> {
           ),
         );
       }
-      if (_curtain) return _transition(widget.drama);
+      if (_curtain) return PlaybackPreparing(drama: details.drama);
       final form = AppScope.formFactorOf(context);
       if (form == FormFactor.television) return _televisionPage(details);
       if (form == FormFactor.phone || !AppScope.roomyOf(context)) {
@@ -1154,57 +1161,6 @@ class _DetailPageState extends State<DetailPage> {
           context: context,
           builder: (_) => _DescriptionDialog(drama: details.drama),
         ),
-      ),
-    );
-  }
-
-  Widget _transition(Drama drama) {
-    final theme = Theme.of(context);
-    final surface = theme.colorScheme.surface;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(backgroundColor: Colors.transparent),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          CoverBackdrop(
-            drama: drama,
-            sigma: 36,
-            opacity: theme.brightness == Brightness.dark ? 0.55 : 0.45,
-            overlay: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [surface.withValues(alpha: .2), surface],
-            ),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _cover(drama, _phone),
-                  const SizedBox(height: 20),
-                  Text(
-                    drama.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

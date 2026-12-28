@@ -10,6 +10,7 @@ import '../../app_language.dart';
 import '../../background_playback.dart';
 import '../../diary_service.dart';
 import '../../local_store.dart';
+import '../../models.dart';
 import '../../picture_in_picture.dart';
 import '../../playback_session.dart';
 import '../../wide_window.dart';
@@ -24,17 +25,16 @@ import 'television_player_page.dart';
 import 'window_fullscreen.dart';
 import '../widgets/cover_image.dart';
 
-class _PlaybackPreparing extends StatelessWidget {
-  const _PlaybackPreparing({required this.session});
+class PlaybackPreparing extends StatelessWidget {
+  const PlaybackPreparing({super.key, required this.drama});
 
-  final PlaybackSession session;
+  final Drama drama;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final background = dark ? theme.colorScheme.surface : Colors.white;
-    final drama = session.detail.drama;
     final width = (MediaQuery.sizeOf(context).shortestSide * .28)
         .clamp(96.0, 168.0)
         .toDouble();
@@ -204,7 +204,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
     _sync();
     final wide = _measure();
     final audio = _session.audio;
-    final loaded = _readyForPlayer();
+    final loaded = _startupLoaded || _readyForPlayer();
     if (wide != _wideVideo || audio != _audio || loaded != _startupLoaded) {
       setState(() {
         _wideVideo = wide;
@@ -526,7 +526,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
       fit: StackFit.expand,
       children: [
         ExcludeFocus(child: IgnorePointer(child: page)),
-        _PlaybackPreparing(session: _session),
+        PlaybackPreparing(drama: _session.detail.drama),
       ],
     );
   }
