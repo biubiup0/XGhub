@@ -11,6 +11,7 @@ import '../../drama_feed.dart';
 import '../../drama_series.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../search_ranking.dart';
 import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
@@ -392,7 +393,14 @@ class _SearchPageState extends State<SearchPage> {
         : AppScope.formFactorOf(context) == FormFactor.phone
         ? 16.0
         : 24.0;
-    final series = groupDramaSeries(results.items);
+    final series = rankSearchResults(
+      groupDramaSeries(results.items),
+      _submitted,
+      (group) => [
+        group.title,
+        for (final member in group.members) member.title,
+      ],
+    );
     final seriesById = {for (final group in series) group.drama.id: group};
     return ListenableBuilder(
       key: ValueKey(('results', _submitted, _category)),
@@ -524,7 +532,18 @@ class _SearchPageState extends State<SearchPage> {
             ),
           );
         }
-        final byId = {for (final item in series) item.drama.id: item};
+        final ranked = rankSearchResults(
+          series,
+          _submitted,
+          (item) => [
+            item.drama.title,
+            for (final variant in item.variants) ...[
+              variant.group.title,
+              for (final member in variant.group.members) member.title,
+            ],
+          ],
+        );
+        final byId = {for (final item in ranked) item.drama.id: item};
         return CustomScrollView(
           dragStartBehavior: AppScope.dragStartOf(context),
           slivers: [
@@ -547,11 +566,11 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ),
             ),
-            if (series.isNotEmpty)
+            if (ranked.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, 10, inset, 0),
                 sliver: DramaSliverGrid(
-                  items: [for (final item in series) item.drama],
+                  items: [for (final item in ranked) item.drama],
                   watchedOf: (drama) {
                     final entry = byId[drama.id];
                     if (entry == null) {

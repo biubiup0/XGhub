@@ -6,7 +6,7 @@ Drama _drama(String id, String title, {String source = 'hongguo'}) =>
     Drama(id: id, source: source, title: title);
 
 void main() {
-  test('groups common season suffixes and sorts them', () {
+  test('groups explicit 季 titles separately from bare numbered suffixes', () {
     final groups = groupDramaSeries([
       _drama('a', '以爱为家第三季'),
       _drama('b', '以爱为家 2季'),
@@ -14,14 +14,42 @@ void main() {
       _drama('d', '以爱为家_4'),
       _drama('e', '别的剧'),
     ]);
-    expect(groups, hasLength(2));
-    expect(groups.first.drama.title, '以爱为家');
-    expect(groups.first.seasons.map((season) => season.number), [1, 2, 3, 4]);
-    expect(groups.first.seasons.first.drama.id, 'c');
-    expect(groups.first.numberedSeasons, isTrue);
+    expect(groups, hasLength(3));
+    final numbered = groups.firstWhere((group) => group.numberedSeasons);
+    final plain = groups.firstWhere(
+      (group) => group.title == '以爱为家' && !group.numberedSeasons,
+    );
+    expect(numbered.title, '以爱为家');
+    expect(numbered.seasons.map((season) => season.number), [2, 3]);
+    expect(plain.seasons.map((season) => season.number), [1, 4]);
     expect(groups.last.drama.title, '别的剧');
     expect(groups.last.seasons, isEmpty);
   });
+
+  test(
+    'underscore-numbered same-name entries use the merged list, not seasons',
+    () {
+      final groups = groupDramaSeries([
+        for (var i = 1; i <= 10; i++) _drama('clip$i', '丝袜淫母_$i'),
+      ]);
+      expect(groups, hasLength(1));
+      expect(groups.single.title, '丝袜淫母');
+      expect(groups.single.numberedSeasons, isFalse);
+      expect(groups.single.seasons, hasLength(10));
+      expect(groups.single.seasons.map((season) => season.number), [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+      ]);
+    },
+  );
 
   test('keeps plain same-title duplicates separate from numbered seasons', () {
     final groups = groupDramaSeries([
@@ -79,13 +107,10 @@ void main() {
       _drama('d', '某某剧_11'),
       _drama('e', '某某剧12'),
     ]);
-    expect(groups, hasLength(1));
-    expect(groups.single.seasons.map((season) => season.number), [
-      2,
-      3,
-      10,
-      11,
-      12,
-    ]);
+    expect(groups, hasLength(2));
+    final numbered = groups.firstWhere((group) => group.numberedSeasons);
+    final plain = groups.firstWhere((group) => !group.numberedSeasons);
+    expect(numbered.seasons.map((season) => season.number), [2, 10]);
+    expect(plain.seasons.map((season) => season.number), [3, 11, 12]);
   });
 }

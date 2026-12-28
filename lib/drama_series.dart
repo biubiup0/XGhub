@@ -26,10 +26,20 @@ class DramaSeriesGroup {
 }
 
 class _ParsedSeriesTitle {
-  const _ParsedSeriesTitle(this.base, this.key, this.number);
+  const _ParsedSeriesTitle(
+    this.base,
+    this.key,
+    this.number, {
+    this.explicitSeason = false,
+  });
   final String base;
   final String key;
   final int? number;
+
+  /// True only when the title explicitly said 季/部 (for example 第2季, 2季,
+  /// 第二部, or （第二季）). Bare _1, -2, (3) or trailing numbers are kept in
+  /// the plain same-name merged list instead of becoming a season picker.
+  final bool explicitSeason;
 }
 
 const _chineseDigits = <String, int>{
@@ -112,14 +122,18 @@ _ParsedSeriesTitle? _parseSeriesTitle(String title) {
   if (closing[last] case final open?) {
     final start = text.lastIndexOf(open);
     if (start > 0) {
-      final number = _seasonTokenNumber(
-        text.substring(start + 1, text.length - 1),
-      );
+      final inner = text.substring(start + 1, text.length - 1);
+      final number = _seasonTokenNumber(inner);
       if (number != null) {
         final base = _baseWithoutPrefix(text.substring(0, start));
         final key = base.replaceAll(RegExp(r'\s+'), '').toLowerCase();
         if (base.isNotEmpty && key.isNotEmpty) {
-          return _ParsedSeriesTitle(base, key, number);
+          return _ParsedSeriesTitle(
+            base,
+            key,
+            number,
+            explicitSeason: RegExp(r'[季部]').hasMatch(inner),
+          );
         }
       }
     }
@@ -142,7 +156,7 @@ _ParsedSeriesTitle? _parseSeriesTitle(String title) {
   final base = _baseWithoutPrefix(text.substring(0, match.start));
   final key = base.replaceAll(RegExp(r'\s+'), '').toLowerCase();
   if (base.isEmpty || key.isEmpty) return null;
-  return _ParsedSeriesTitle(base, key, number);
+  return _ParsedSeriesTitle(base, key, number, explicitSeason: hadSeasonWord);
 }
 
 DramaSeriesGroup _single(Drama drama, _ParsedSeriesTitle? parsed) =>
@@ -154,7 +168,7 @@ DramaSeriesGroup _single(Drama drama, _ParsedSeriesTitle? parsed) =>
           drama.title.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase(),
       seasons: const [],
       members: [drama],
-      numberedSeasons: parsed?.number != null,
+      numberedSeasons: parsed?.explicitSeason ?? false,
     );
 
 int? dramaSeriesSeasonNumber(String title) => _parseSeriesTitle(title)?.number;
@@ -179,7 +193,7 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
   // Numbered seasons and plain same-title duplicates are intentionally separate
   // groups: the first gets the season picker, the second the merged-video list.
   String bucketKey(Drama drama, _ParsedSeriesTitle value) =>
-      '${drama.source}\u0000${value.number == null ? 'plain' : 'season'}\u0000${value.key}';
+      '${drama.source}\u0000${value.explicitSeason ? 'season' : 'plain'}\u0000${value.key}';
   final byKey = <String, List<int>>{};
   for (var i = 0; i < items.length; i++) {
     byKey.putIfAbsent(bucketKey(items[i], parsed[i]), () => []).add(i);
@@ -225,7 +239,7 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
           for (final season in seasons) season.drama,
         ]),
         numberedSeasons:
-            !unnumbered &&
+            value.explicitSeason &&
             seasons.map((season) => season.number).toSet().length > 1,
       ),
     );
