@@ -411,6 +411,11 @@ class PlaybackSession extends ChangeNotifier {
   final AppRepository repository;
   final LocalStore store;
   DramaDetail detail;
+  List<DramaSeason> _mergedChoices = const [];
+  List<DramaSeason> get mergedChoices => _mergedChoices;
+  int get episodeCountForDisplay => _mergedChoices.length > 1
+      ? _mergedChoices.length
+      : detail.episodes.length;
   Player _player;
   Player? _standby;
   final Player Function()? _nativeFallback;
@@ -1182,6 +1187,12 @@ class PlaybackSession extends ChangeNotifier {
       warning: detail.warning,
       seasons: seasons,
     );
+  }
+
+  void syncMergedChoices(List<DramaSeason> choices) {
+    if (identical(choices, _mergedChoices)) return;
+    _mergedChoices = List.unmodifiable(choices);
+    _notify();
   }
 
   bool get switchingSeason => _advancingSeason;

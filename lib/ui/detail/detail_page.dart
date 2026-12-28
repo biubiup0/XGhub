@@ -311,6 +311,8 @@ class _DetailPageState extends State<DetailPage> {
     final seasons = _details!.displaySeasons;
     _handle?.session.syncSeasons(seasons);
     _watched?.session.syncSeasons(seasons);
+    _handle?.session.syncMergedChoices(_details!.seasonChoices);
+    _watched?.session.syncMergedChoices(_details!.seasonChoices);
     _preopen();
     unawaited(_autoplay());
   }
@@ -448,6 +450,7 @@ class _DetailPageState extends State<DetailPage> {
       _handle = null;
       handle = docked;
       handle.session.syncSeasons(details.displaySeasons);
+      handle.session.syncMergedChoices(details.seasonChoices);
       if (index != handle.session.index || !resume) {
         handle.session.start(index, position: position);
       } else if (handle.session.paused) {
@@ -458,6 +461,7 @@ class _DetailPageState extends State<DetailPage> {
       handle = _handle ?? _open(index, position: position);
       _handle = null;
       handle.session.syncSeasons(details.displaySeasons);
+      handle.session.syncMergedChoices(details.seasonChoices);
       handle.session.start(index, position: position);
     }
     _watching = true;
@@ -1232,7 +1236,10 @@ class _DetailPageState extends State<DetailPage> {
         drama.releaseStatus.isNotEmpty && drama.releaseStatus != 'unknown';
     final meta = [
       SourceSite.byId(drama.source).name,
-      if (drama.episodes > 0) tr('共 {0} 集', [drama.episodes]),
+      if (details.seasonChoices.length > 1)
+        tr('共 {0} 集', [details.seasonChoices.length])
+      else if (drama.episodes > 0)
+        tr('共 {0} 集', [drama.episodes]),
       if (m == _desktop && drama.category.isNotEmpty) drama.category,
       if (m != _phone && hasStatus) drama.releaseLabel,
     ];
@@ -1588,10 +1595,13 @@ class _DetailPageState extends State<DetailPage> {
 
   Widget _episodeTitle(DramaDetails details, _Metrics m) {
     final current = details.currentIndex;
-    final summary = [
-      tr('{0} 集', [details.episodes.length]),
-      if (current != null) tr('当前第 {0} 集', [details.episodes[current].number]),
-    ].join(' · ');
+    final summary = details.seasonChoices.length > 1
+        ? tr('{0} 集', [details.seasonChoices.length])
+        : [
+            tr('{0} 集', [details.episodes.length]),
+            if (current != null)
+              tr('当前第 {0} 集', [details.episodes[current].number]),
+          ].join(' · ');
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1639,10 +1649,7 @@ class _DetailPageState extends State<DetailPage> {
   Widget _mergedSeasonTile(DramaSeason season, bool selected, _Metrics m) {
     final colors = Theme.of(context).colorScheme;
     final source = SourceSite.byId(season.drama.source).name;
-    final meta = [
-      source,
-      if (season.drama.episodes > 0) tr('共 {0} 集', [season.drama.episodes]),
-    ].join(' · ');
+    final meta = source;
     final foreground = selected ? colors.onPrimaryContainer : colors.onSurface;
     return Material(
       color: selected ? colors.primaryContainer : colors.surfaceContainer,

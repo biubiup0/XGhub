@@ -351,7 +351,9 @@ class Episode {
 
   bool get named {
     final text = title.trim();
-    return text.isNotEmpty && !_numbered.hasMatch(text);
+    return text.isNotEmpty &&
+        text.toLowerCase() != 'transcoded' &&
+        !_numbered.hasMatch(text);
   }
 
   String get label => named ? title.trim() : tr('第 {0} 集', [number]);

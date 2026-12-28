@@ -16,6 +16,7 @@ import '../downloads/download_actions.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../widgets/contained_slider.dart';
+import '../widgets/cover_image.dart';
 import '../widgets/follow_button.dart';
 import 'danmaku_overlay.dart';
 import 'episode_grid.dart';
@@ -1091,7 +1092,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   Widget _episodeStrip() {
     final drama = _session.detail.drama;
-    final count = _session.detail.episodes.length;
+    final count = _session.episodeCountForDisplay;
     final status = _status(drama);
     return Material(
       color: Colors.white.withValues(alpha: .14),
@@ -1293,26 +1294,124 @@ class _EpisodeSheetState extends State<EpisodeSheet> {
           Expanded(
             child: ListenableBuilder(
               listenable: _session,
-              builder: (context, _) => EpisodeGrid(
-                header: !_selecting && _session.detail.seasons.isNotEmpty
-                    ? _seasonBar(context)
-                    : null,
-                episodes: episodes,
-                current: _session.index,
-                selecting: _selecting,
-                selected: _selected,
-                touch: true,
-                onSelectionChanged: () => setState(() {}),
-                onPick: (index) {
-                  Navigator.pop(context);
-                  if (index != _session.index) {
-                    unawaited(_session.play(index));
-                  }
-                },
-              ),
+              builder: (context, _) {
+                final merged = _session.mergedChoices;
+                if (!_selecting && merged.length > 1) {
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    itemCount: merged.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) =>
+                        _mergedVideoTile(context, merged[index]),
+                  );
+                }
+                return EpisodeGrid(
+                  header: !_selecting && _session.detail.seasons.isNotEmpty
+                      ? _seasonBar(context)
+                      : null,
+                  episodes: episodes,
+                  current: _session.index,
+                  selecting: _selecting,
+                  selected: _selected,
+                  touch: true,
+                  onSelectionChanged: () => setState(() {}),
+                  onPick: (index) {
+                    Navigator.pop(context);
+                    if (index != _session.index) {
+                      unawaited(_session.play(index));
+                    }
+                  },
+                );
+              },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _mergedVideoTile(BuildContext context, DramaSeason season) {
+    final colors = Theme.of(context).colorScheme;
+    final current = season.drama.id == _session.detail.drama.id;
+    final source = SourceSite.byId(season.drama.source).name;
+    final foreground = current ? colors.onPrimaryContainer : colors.onSurface;
+    return Material(
+      color: current ? colors.primaryContainer : colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: current
+            ? null
+            : () {
+                Navigator.pop(context);
+                unawaited(_session.playSeason(season));
+              },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+          child: Row(
+            spacing: 12,
+            children: [
+              SizedBox(
+                width: 54,
+                height: 81,
+                child: DramaCover(
+                  drama: season.drama,
+                  radius: 9,
+                  details: false,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    Text(
+                      season.drama.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                        color: foreground,
+                      ),
+                    ),
+                    Text(
+                      source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: current
+                            ? colors.onPrimaryContainer.withValues(alpha: .78)
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (current)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    tr('当前'),
+                    style: TextStyle(
+                      color: colors.onPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
