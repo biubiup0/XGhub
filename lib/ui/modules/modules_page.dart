@@ -644,12 +644,17 @@ class _ModulesPageState extends State<ModulesPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
+                Text(
+                  tr('仓库地址'),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 FormTextField(
                   controller: _repositoryController,
                   url: true,
                   multiline: true,
-                  decoration: InputDecoration(
-                    labelText: tr('仓库地址'),
+                  decoration: const InputDecoration(
                     hintText: 'https://…/index.json',
                   ),
                   onSubmitted: (_) => _indexLoading ? null : _loadIndex(),

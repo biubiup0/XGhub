@@ -754,9 +754,14 @@ class LocalStore extends ChangeNotifier {
   String get moduleRepositoryUrl =>
       (_settings['moduleRepositoryUrl'] as String? ?? '').trim();
   List<String> get moduleRepositoryHistory {
+    final stored = _settings['moduleRepositoryHistory'];
+    if (stored == null) {
+      final current = moduleRepositoryUrl;
+      return current.isEmpty ? const [] : [current];
+    }
     final seen = <String>{};
     final result = <String>[];
-    for (final raw in _list(_settings['moduleRepositoryHistory'])) {
+    for (final raw in _list(stored)) {
       if (raw is! String) continue;
       final address = raw.trim();
       if (address.isEmpty || !seen.add(address)) continue;
