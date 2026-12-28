@@ -229,7 +229,6 @@ class ExplorePageState extends State<ExplorePage> {
           onForgetSearch: (query) =>
               widget.store.forgetSearch(query).catchError((Object _) {}),
           onSwitchSource: (anchor) => pickSource(anchor, widget.store),
-          onOpenSearch: () => openSearch(context, widget.store, source),
           onSearchSubmitted: (query) => _searchSubmitted(source, query),
           leading: [
             if (widget.store.blurCoversButton)

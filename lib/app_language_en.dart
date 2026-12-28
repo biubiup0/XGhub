@@ -802,6 +802,7 @@ const englishTexts = <String, String>{
   '选择主题主色': 'Pick a primary theme color',
   '发现页横幅': 'Discover banner',
   '显示继续观看与今日推荐': 'Show Continue watching and Today\'s pick',
+  '显示继续观看': 'Show Continue watching',
   '底栏显示历史': 'Show History in bottom bar',
   '关闭后仍可在「我的」查看': 'When off, still available in "Mine"',
   '封面模糊按钮': 'Cover blur button',

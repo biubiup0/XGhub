@@ -754,26 +754,12 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                 _toolbar(context, constraints.maxWidth, visible),
           ),
         ),
-        if (widget.fullscreen &&
-            (_session.preferences.showClock ||
-                _session.preferences.showNetworkSpeed))
+        if (widget.fullscreen && _session.preferences.showClock)
           Positioned(
             top: 12,
             right: 20,
             child: IgnorePointer(
-              child: Row(
-                spacing: 12,
-                children: [
-                  if (_session.preferences.showNetworkSpeed)
-                    NetworkSpeedText(
-                      session: _session,
-                      active: visible,
-                      style: _statusStyle,
-                    ),
-                  if (_session.preferences.showClock)
-                    ClockText(style: _statusStyle, active: visible),
-                ],
-              ),
+              child: ClockText(style: _statusStyle, active: visible),
             ),
           ),
       ],

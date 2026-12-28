@@ -110,7 +110,7 @@ class AppearanceSettings extends StatelessWidget {
       children: [
         SwitchTile(
           title: tr('发现页横幅'),
-          subtitle: tr('显示继续观看与今日推荐'),
+          subtitle: tr('显示继续观看'),
           value: store.exploreBanner,
           onChanged: (value) =>
               saveSetting(context, () => store.setExploreBanner(value)),
@@ -122,15 +122,7 @@ class AppearanceSettings extends StatelessWidget {
             onChanged: (value) =>
                 saveSetting(context, () => store.setDesktopSidebar(value)),
           ),
-        if (!scope.television)
-          SwitchTile(
-            title: tr('底栏显示历史'),
-            subtitle: tr('关闭后仍可在「我的」查看'),
-            value: store.historyTab,
-            onChanged: (value) =>
-                saveSetting(context, () => store.setHistoryTab(value)),
-          )
-        else
+        if (scope.television)
           SwitchTile(
             title: tr('搜索字母键盘'),
             subtitle: tr('按拼音首字母搜，关闭时用系统输入法'),

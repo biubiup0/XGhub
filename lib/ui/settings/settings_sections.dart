@@ -277,7 +277,8 @@ class SettingsSection extends StatelessWidget {
                   preferences.preload &&
                   preferences.preopens(television: television),
               onChanged: preferences.preload
-                  ? (value) => savePreferences(preferences.copyWith(preopen: value))
+                  ? (value) =>
+                        savePreferences(preferences.copyWith(preopen: value))
                   : null,
             ),
           ?_editorError(),
@@ -362,13 +363,6 @@ class SettingsSection extends StatelessWidget {
                     )
                   : null,
             ),
-            SwitchTile(
-              title: tr('横屏底部进度线'),
-              subtitle: tr('全屏隐藏播控后保留细进度条'),
-              value: preferences.progressLine,
-              onChanged: (value) =>
-                  savePreferences(preferences.copyWith(progressLine: value)),
-            ),
           ],
         ),
       SettingsCard(
@@ -378,12 +372,6 @@ class SettingsSection extends StatelessWidget {
             value: preferences.showClock,
             onChanged: (value) =>
                 savePreferences(preferences.copyWith(showClock: value)),
-          ),
-          SwitchTile(
-            title: tr('全屏显示网速'),
-            value: preferences.showNetworkSpeed,
-            onChanged: (value) =>
-                savePreferences(preferences.copyWith(showNetworkSpeed: value)),
           ),
         ],
       ),
@@ -486,8 +474,10 @@ class SettingsSection extends StatelessWidget {
                   : tr('需先开启封面模糊按钮'),
               value: store.blurCoversButton && store.blurAllCovers,
               onChanged: store.blurCoversButton
-                  ? (value) =>
-                        saveSetting(context, () => store.setBlurAllCovers(value))
+                  ? (value) => saveSetting(
+                      context,
+                      () => store.setBlurAllCovers(value),
+                    )
                   : null,
             ),
             ValueTile<String>(
@@ -660,13 +650,6 @@ class SettingsSection extends StatelessWidget {
         }
         await store.setAutoExport(value);
       });
-
-
-
-
-
-
-
 }
 
 class _RenderingTile extends StatefulWidget {

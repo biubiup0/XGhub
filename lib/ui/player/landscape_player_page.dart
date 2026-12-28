@@ -29,7 +29,6 @@ import 'playback_handle.dart';
 import 'playback_sheets.dart';
 import 'player_home_button.dart';
 import 'player_lock.dart';
-import 'player_status.dart';
 import 'fade_presence.dart';
 import 'player_surface.dart';
 import 'player_video.dart';
@@ -604,16 +603,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
             ),
           ),
         ),
-        if (full && !visible && session.store.playbackPreferences.progressLine)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 2,
-            child: RepaintBoundary(
-              child: IgnorePointer(child: _thinProgress(context)),
-            ),
-          ),
         Positioned(
           left: 0,
           right: 0,
@@ -902,18 +891,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 extent: 44,
               ),
               const SizedBox(width: 8),
-              if (preferences.showNetworkSpeed) ...[
-                NetworkSpeedText(
-                  session: session,
-                  active: visible,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .78),
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
               _FullSystemStatus(
                 active: visible,
                 showClock: preferences.showClock,
@@ -1207,22 +1184,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       ),
     );
   }
-
-  Widget _thinProgress(BuildContext context) => PlaybackProgressBuilder(
-    player: _session.player,
-    listenBuffer: false,
-    minInterval: const Duration(seconds: 1),
-    builder: (context) {
-      final state = _session.player.state;
-      final duration = state.duration.inMilliseconds;
-      return LinearProgressIndicator(
-        value: duration > 0 ? state.position.inMilliseconds / duration : 0,
-        minHeight: 2,
-        color: Theme.of(context).colorScheme.primary,
-        backgroundColor: Colors.white.withValues(alpha: .2),
-      );
-    },
-  );
 
   Widget _streakBadge(bool full) {
     final forward = _streak > 0;

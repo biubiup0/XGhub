@@ -22,9 +22,9 @@ import '../app_scope.dart';
 import '../explore/explore_page.dart';
 import '../explore/source_actions.dart';
 import '../follow/follow_page.dart';
-import '../history/history_page.dart';
 import '../mine/mine_page.dart';
 import '../player/docked_playback_bar.dart';
+import '../search/search_page.dart';
 import '../update_prompt.dart';
 import '../modules/module_install.dart';
 import 'navigation_dock.dart';
@@ -37,7 +37,7 @@ import '../widgets/source_bar.dart';
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
   follow('追剧', Icons.bookmark_border_rounded, Icons.bookmark_rounded),
-  history('历史', Icons.history_rounded, Icons.history_rounded),
+  search('搜索', Icons.search_rounded, Icons.search_rounded),
   mine('我的', Icons.person_outline_rounded, Icons.person_rounded);
 
   const AppTab(this._label, this.icon, this.selectedIcon);
@@ -238,8 +238,8 @@ class AppShellState extends State<AppShell>
     for (final tab in AppTab.values)
       if (switch (tab) {
         AppTab.explore => widget.store.canBrowse,
-        AppTab.history =>
-          widget.store.historyTab && !AppScope.of(context).television,
+        AppTab.search =>
+          widget.store.canBrowse && widget.store.source.isNotEmpty,
         AppTab.follow || AppTab.mine => true,
       })
         tab,
@@ -371,7 +371,11 @@ class AppShellState extends State<AppShell>
       entryFocus: _followEntry,
       onExitUp: _tabFocus[AppTab.follow.index].requestFocus,
     ),
-    AppTab.history => HistoryPage(store: widget.store, root: true),
+    AppTab.search => SearchPage(
+      key: ValueKey('search-${widget.store.source}'),
+      store: widget.store,
+      source: SourceSite.byId(widget.store.source),
+    ),
     AppTab.mine => MinePage(
       store: widget.store,
       downloads: _downloads!,
@@ -503,7 +507,7 @@ class AppShellState extends State<AppShell>
                         final entry = switch (_tab) {
                           AppTab.follow => _followEntry,
                           AppTab.mine => _mineEntry,
-                          AppTab.explore || AppTab.history => null,
+                          AppTab.explore || AppTab.search => null,
                         };
                         if (event is KeyUpEvent ||
                             event.logicalKey != LogicalKeyboardKey.arrowDown ||
@@ -554,7 +558,6 @@ class AppShellState extends State<AppShell>
       source: source.name,
       televisionLeading: tabs,
       onSwitchSource: (anchor) => pickSource(anchor, store),
-      onOpenSearch: () => openSearch(context, store, source),
       onSearchSubmitted: (query) =>
           openSearch(context, store, source, query: query),
     );

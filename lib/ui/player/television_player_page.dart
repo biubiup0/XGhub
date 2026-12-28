@@ -709,17 +709,8 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                   ),
                 ),
               ),
-              if (_visible &&
-                  (preferences.showNetworkSpeed || preferences.showClock)) ...[
-                Row(
-                  spacing: 16,
-                  children: [
-                    if (preferences.showNetworkSpeed)
-                      NetworkSpeedText(session: _session, style: _statusStyle),
-                    if (preferences.showClock)
-                      const ClockText(style: _statusStyle),
-                  ],
-                ),
+              if (_visible && preferences.showClock) ...[
+                const ClockText(style: _statusStyle),
               ],
             ],
           ),
@@ -1480,7 +1471,8 @@ class _TelevisionPlayerPageState extends State<TelevisionPlayerPage>
                         ? accent
                         : Colors.white.withValues(alpha: .56);
                     return Semantics(
-                      label: '$title ${active ? formatSkipClock(seconds) : tr('关闭')}',
+                      label:
+                          '$title ${active ? formatSkipClock(seconds) : tr('关闭')}',
                       button: true,
                       excludeSemantics: true,
                       child: InkWell(

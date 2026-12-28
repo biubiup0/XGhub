@@ -11,7 +11,6 @@ class SourceBar extends StatelessWidget {
     super.key,
     required this.source,
     required this.onSwitchSource,
-    required this.onOpenSearch,
     required this.onSearchSubmitted,
     this.searchController,
     this.recentSearches = const [],
@@ -24,7 +23,6 @@ class SourceBar extends StatelessWidget {
   final List<Widget> leading;
   final String source;
   final void Function(BuildContext anchor) onSwitchSource;
-  final VoidCallback onOpenSearch;
   final ValueChanged<String> onSearchSubmitted;
   final TextEditingController? searchController;
   final List<String> recentSearches;
@@ -46,22 +44,10 @@ class SourceBar extends StatelessWidget {
         onPressed: () => onSwitchSource(anchor),
       ),
     );
-    final search = BarButton(
-      appearance: television ? BarAppearance.standard : BarAppearance.accent,
-      icon: Icons.search_rounded,
-      tooltip: hint,
-      onPressed: onOpenSearch,
-    );
     return switch (form) {
       FormFactor.phone || FormFactor.pad => PageHeader(
         title: source,
-        actions: [
-          ...leading,
-          switcher,
-          const SizedBox(width: 6),
-          search,
-          ...actions,
-        ],
+        actions: [...leading, switcher, ...actions],
       ),
       FormFactor.window => Padding(
         padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
@@ -99,9 +85,7 @@ class SourceBar extends StatelessWidget {
                         recent: recentSearches,
                         onSubmitted: onSearchSubmitted,
                         onForget: onForgetSearch,
-                      )
-                    else
-                      search,
+                      ),
                     ...actions,
                   ],
                 ),
@@ -123,7 +107,6 @@ class SourceBar extends StatelessWidget {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             switcher,
-            search,
             ...actions,
           ],
         ),
