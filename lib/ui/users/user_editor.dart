@@ -93,6 +93,27 @@ class _UserEditorState extends State<UserEditor> {
     );
   });
 
+  Future<void> _applyAvatar(String value) async {
+    final profile = _profile;
+    if (profile == null) {
+      if (mounted) setState(() => _avatar = value);
+      return;
+    }
+    await widget.store.saveProfile(
+      id: profile.id,
+      name: profile.name,
+      sources: profile.sources,
+      download: profile.download,
+      browse: profile.browse,
+      avatar: value,
+    );
+    if (!mounted) return;
+    setState(() => _avatar = value);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(tr('头像已更新'))));
+  }
+
   Future<void> _pickAvatar() async {
     try {
       final String? source;
@@ -117,10 +138,25 @@ class _UserEditorState extends State<UserEditor> {
       );
       final file = File(target);
       await file.writeAsBytes(cropped, flush: true);
-      if (mounted) setState(() => _avatar = file.path);
+      if (!mounted) return;
+      await _applyAvatar(file.path);
     } catch (failure) {
       if (mounted) {
         setState(() => _error = tr('头像修改失败：{0}', [failure]));
+      }
+    }
+  }
+
+  Future<void> _clearAvatar() async {
+    try {
+      await _applyAvatar('');
+    } catch (failure) {
+      if (mounted) {
+        setState(
+          () => _error = tr('头像修改失败：{0}', [
+            failure is StateError ? failure.message : '$failure',
+          ]),
+        );
       }
     }
   }
@@ -226,9 +262,7 @@ class _UserEditorState extends State<UserEditor> {
                                 ),
                                 if (_avatar.isNotEmpty)
                                   TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => setState(() => _avatar = ''),
+                                    onPressed: _busy ? null : _clearAvatar,
                                     child: Text(tr('使用默认头像')),
                                   ),
                               ],

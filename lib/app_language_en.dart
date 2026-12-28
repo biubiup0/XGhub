@@ -1446,4 +1446,5 @@ const englishTexts = <String, String>{
   '向上': 'Up',
   '向下': 'Down',
   '向右': 'Right',
+  '头像已更新': 'Avatar updated',
 };
