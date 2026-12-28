@@ -39,6 +39,7 @@
 - 修复播放中跳到微信通知再回来卡住、闪退：系统 appfreeze 显示主线程在 `mpv_set_property_string` 阻塞 6 秒（surface 变化后 OHOS 视频控制器同步设置 `vo`/`wid`）。将 `media_kit` vendored 到 `packages/media_kit`，把 `setProperty` 改为 `mpv_set_property_async` 异步路径，避免主线程被阻塞触发 THREAD_BLOCK_6S。
 - 修复长时暂停后点播放不动：media_kit OHOS `play()` 在修改 `state.playing` 后才读取 `wasPlaying`，永远跳过音频输出恢复分支。改为修改状态前捕获 `wasPlaying`，恢复时重新初始化 `ao=opensles`。
 - 长时暂停后仍会卡 20 秒再恢复：恢复前现在完整清理音频队列（`ao=null` → 等 null → `ao=opensles` → 等就绪）再取消暂停；已用 70 秒后台真机验证，日志出现 `Audio queue cleared before resuming`，未再出现停滞检测。
+- 模块手动上传可用：在 OHOS 上改用系统 DocumentViewPicker 选 .zip（MethodChannel `duanju/file_picker`），复制到 cache 后走原 prepareModule 安装；真机验证选择 koreanbj zip 后正常弹出更新确认。
 - 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅、底栏显示历史等选项。
 
 ### 发现页封面
@@ -77,10 +78,10 @@ hdc shell aa start -a EntryAbility -b com.guoapp.app
 **HAP 里没有内置模块。** 到 [modules/README.md](modules/README.md) 或 Release 附件里，按需下载单个 ZIP（不要把所有 ZIP 合成一个），然后：
 
 1. 复制某个模块 ZIP 的下载地址（[modules/README.md](modules/README.md) 的表格里每一项都有）。
-2. 打开 XGhub → **我的 → 模块 → 手动 → 输入下载地址**，粘贴链接安装；也可以下载 ZIP 到电脑，用 **局域网传输安装** 上传。
+2. 打开 XGhub → **我的 → 模块 → 手动 → 选择本地文件**，选中手机里的模块 ZIP；也可以粘贴下载地址，或下载 ZIP 到电脑用 **局域网传输安装** 上传。
 3. 到「已安装」确认模块开关开启。
 
-> 鸿蒙上的“选择本地文件”依赖的 file_picker 没有 OHOS 实现，优先使用“输入下载地址”或“局域网传输安装”。  
+> 鸿蒙上的“选择本地文件”使用系统 DocumentViewPicker 选择 .zip 并复制到应用缓存后安装。  
 > 第三方模块需要可访问相应站点；请在遵守当地法律和站点条款的前提下使用。
 
 ## 构建
@@ -109,5 +110,5 @@ flutter build hap --release --no-tree-shake-icons
 
 - 目前只在 HarmonyOS 7.0 手机上做过完整实机验证；其他平台未随本轮二改回归。
 - OHOS 上 FFmpegKit 没有插件实现，下载转封装、部分 HEIC 处理等依赖 FFmpeg 的路径仍受限；封面显示已绕过该问题。
-- file_picker 没有 OHOS 实现，模块手动本地文件选择不可用，请使用 URL 或局域网安装。
+- 设置里的备份/目录选择仍依赖 `file_picker`（13.1.0 没有 OHOS 实现）；模块手动本地文件选择已改用原生 DocumentViewPicker。
 - 后台服务、音画同步、长时间播放、各种站源可用性需按具体设备和网络自行验证。

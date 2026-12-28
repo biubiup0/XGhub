@@ -11,6 +11,7 @@ import '../../core_bridge.dart';
 import '../../lan_module_server.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../ohos_file_picker.dart';
 import '../../source_account.dart';
 import '../../source_modules.dart';
 import '../app_scope.dart';
@@ -219,6 +220,12 @@ class _ModulesPageState extends State<ModulesPage>
   }
 
   Future<void> _installFile() => _run(() async {
+    if (Platform.operatingSystem == 'ohos') {
+      final location = await pickOhosZipFile();
+      if (location == null) return;
+      await _install(await _repository.prepareModule(file: location));
+      return;
+    }
     final PlatformFile? file;
     try {
       file = await FilePicker.pickFile(
