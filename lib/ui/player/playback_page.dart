@@ -438,7 +438,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
         ? _pip.systemWindowActive
         : _pip.shown || _pip.leaving && live.size != _media?.size;
     if (!shown || _media == null) _media = live;
-    if (!_startupLoaded && _session.loading && !shown) {
+    if (!_startupLoaded && !shown) {
       return const _PlaybackPreparing();
     }
     return Stack(
