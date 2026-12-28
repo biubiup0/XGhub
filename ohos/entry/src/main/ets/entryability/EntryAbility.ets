@@ -5,9 +5,12 @@ import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import Want from '@ohos.app.ability.Want';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
+import { audio } from '@kit.AudioKit';
+import { display, window } from '@kit.ArkUI';
 
 export default class EntryAbility extends FlutterAbility {
   private filePickerChannel?: MethodChannel;
+  private deviceChannel?: MethodChannel;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     super.onCreate(want, launchParam);
@@ -43,6 +46,15 @@ export default class EntryAbility extends FlutterAbility {
         this.pickZip(result);
       },
     });
+    this.deviceChannel = new MethodChannel(
+      flutterEngine.dartExecutor.getBinaryMessenger(),
+      'duanju/device',
+    );
+    this.deviceChannel.setMethodCallHandler({
+      onMethodCall: (call: MethodCall, result: MethodResult): void => {
+        this.handleDeviceCall(call, result);
+      },
+    });
   }
 
   private async pickZip(result: MethodResult): Promise<void> {
@@ -68,6 +80,120 @@ export default class EntryAbility extends FlutterAbility {
       const failure = error as BusinessError;
       console.error(`XGhub: pick zip failed: ${failure.code} ${failure.message}`);
       result.error('pick_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private handleDeviceCall(call: MethodCall, result: MethodResult): void {
+    switch (call.method) {
+      case 'getBrightness':
+        this.getBrightness(result);
+        break;
+      case 'setBrightness':
+        this.setBrightness(call, result);
+        break;
+      case 'resetBrightness':
+        this.resetBrightness(result);
+        break;
+      case 'volume':
+        this.getVolume(result);
+        break;
+      case 'setVolume':
+        this.setVolume(call, result);
+        break;
+      default:
+        result.notImplemented();
+    }
+  }
+
+  private async getBrightness(result: MethodResult): Promise<void> {
+    try {
+      const mainWindow = await window.getLastWindow(this.context);
+      let brightness = mainWindow.getWindowProperties().brightness;
+      if (brightness < 0) {
+        try {
+          const info = display.getBrightnessInfo(display.getDefaultDisplaySync().id);
+          if (info.brightnessPosition !== undefined) {
+            brightness = info.brightnessPosition;
+          }
+        } catch (_) {
+          // Fall back to a mid-range value when the display service is unavailable.
+        }
+      }
+      if (brightness < 0) brightness = 0.5;
+      result.success(Math.max(0, Math.min(1, brightness)));
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: get brightness failed: ${failure.code} ${failure.message}`);
+      result.error('brightness_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async setBrightness(call: MethodCall, result: MethodResult): Promise<void> {
+    try {
+      const value = call.argument('brightness') as number;
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        result.error('invalid_arg', 'Missing brightness value', null);
+        return;
+      }
+      const mainWindow = await window.getLastWindow(this.context);
+      await mainWindow.setWindowBrightness(Math.max(0.01, Math.min(1, value)));
+      result.success(null);
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: set brightness failed: ${failure.code} ${failure.message}`);
+      result.error('brightness_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async resetBrightness(result: MethodResult): Promise<void> {
+    try {
+      const mainWindow = await window.getLastWindow(this.context);
+      await mainWindow.setWindowBrightness(-1);
+      result.success(null);
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: reset brightness failed: ${failure.code} ${failure.message}`);
+      result.error('brightness_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async getVolume(result: MethodResult): Promise<void> {
+    try {
+      const manager = audio.getAudioManager();
+      const maximum = await manager.getMaxVolume(audio.AudioVolumeType.MEDIA);
+      if (maximum <= 0) {
+        result.success(null);
+        return;
+      }
+      const current = await manager.getVolume(audio.AudioVolumeType.MEDIA);
+      result.success(Math.max(0, Math.min(1, current / maximum)));
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: get volume failed: ${failure.code} ${failure.message}`);
+      result.error('volume_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async setVolume(call: MethodCall, result: MethodResult): Promise<void> {
+    try {
+      const value = call.argument('volume') as number;
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        result.error('invalid_arg', 'Missing volume value', null);
+        return;
+      }
+      const manager = audio.getAudioManager();
+      const maximum = await manager.getMaxVolume(audio.AudioVolumeType.MEDIA);
+      if (maximum <= 0) {
+        result.success(null);
+        return;
+      }
+      const target = Math.round(Math.max(0, Math.min(1, value)) * maximum);
+      await manager.setVolume(audio.AudioVolumeType.MEDIA, target);
+      result.success(null);
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: set volume failed: ${failure.code} ${failure.message}`);
+      result.error('volume_failed', failure.message ?? String(error), null);
     }
   }
 }

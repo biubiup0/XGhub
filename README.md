@@ -40,6 +40,7 @@
 - 修复长时暂停后点播放不动：media_kit OHOS `play()` 在修改 `state.playing` 后才读取 `wasPlaying`，永远跳过音频输出恢复分支。改为修改状态前捕获 `wasPlaying`，恢复时重新初始化 `ao=opensles`。
 - 长时暂停后仍会卡 20 秒再恢复：恢复前现在完整清理音频队列（`ao=null` → 等 null → `ao=opensles` → 等就绪）再取消暂停；已用 70 秒后台真机验证，日志出现 `Audio queue cleared before resuming`，未再出现停滞检测。
 - 模块手动上传可用：在 OHOS 上改用系统 DocumentViewPicker 选 .zip（MethodChannel `duanju/file_picker`），复制到 cache 后走原 prepareModule 安装；真机验证选择 koreanbj zip 后正常弹出更新确认。
+- 鸿蒙横屏全屏播放支持滑动调亮度/音量：左半屏上下滑调窗口亮度、右半屏上下滑调系统媒体音量（注册 `duanju/device` 通道，补 `ACCESS_NOTIFICATION_POLICY` 权限）；真机验证右侧滑动系统音量从 7 调到 4，左侧亮度提示条正常。
 - 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅、底栏显示历史等选项。
 
 ### 发现页封面

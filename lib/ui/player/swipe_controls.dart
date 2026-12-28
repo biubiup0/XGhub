@@ -162,7 +162,8 @@ class _SwipeControlsState extends State<SwipeControls> {
     final seek =
         widget.enabled &&
         (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+            defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.ohos);
     final levels = seek && widget.levels;
     final episodes = seek && !levels && widget.episodes;
     final episodeLabel = _episodeLabel();
