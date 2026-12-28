@@ -10,6 +10,7 @@ class DramaSeriesGroup {
     required this.key,
     required this.seasons,
     required this.members,
+    this.numberedSeasons = false,
   });
 
   final Drama drama;
@@ -17,6 +18,11 @@ class DramaSeriesGroup {
   final String key;
   final List<DramaSeason> seasons;
   final List<Drama> members;
+
+  /// Whether these seasons came from explicit season numbers in their titles.
+  /// Such groups use the regular 系列多季 picker instead of the flat merged
+  /// video list used for exact-title duplicates.
+  final bool numberedSeasons;
 }
 
 class _ParsedSeriesTitle {
@@ -214,6 +220,9 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
         members: List.unmodifiable([
           for (final season in seasons) season.drama,
         ]),
+        numberedSeasons:
+            !unnumbered &&
+            seasons.map((season) => season.number).toSet().length > 1,
       ),
     );
   }

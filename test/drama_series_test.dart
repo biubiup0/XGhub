@@ -18,6 +18,7 @@ void main() {
     expect(groups.first.drama.title, '以爱为家');
     expect(groups.first.seasons.map((season) => season.number), [1, 2, 3, 4]);
     expect(groups.first.seasons.first.drama.id, 'c');
+    expect(groups.first.numberedSeasons, isTrue);
     expect(groups.last.drama.title, '别的剧');
     expect(groups.last.seasons, isEmpty);
   });
@@ -40,6 +41,7 @@ void main() {
     expect(groups, hasLength(1));
     expect(groups.single.title, '丝袜高跟诱惑道具抽插骚穴呻吟');
     expect(groups.single.seasons, hasLength(2));
+    expect(groups.single.numberedSeasons, isFalse);
   });
 
   test('does not turn year suffixes into seasons', () {

@@ -56,6 +56,7 @@ Future<T?> showChoicePanel<T>({
   required T? selected,
   required ChoiceGrid grid,
   ChoiceAction? action,
+  bool showOptionCount = true,
 }) {
   final form = AppScope.formFactorOf(context);
   final twoLine = options.any((option) => option.translate != null);
@@ -72,6 +73,7 @@ Future<T?> showChoicePanel<T>({
     twoLine: twoLine,
     columns: twoLine ? math.max(2, columns - 1) : columns,
     action: action,
+    showOptionCount: showOptionCount,
   );
   switch (form) {
     case FormFactor.phone:
@@ -161,6 +163,7 @@ class _ChoicePanel<T> extends StatelessWidget {
     required this.twoLine,
     required this.columns,
     required this.action,
+    required this.showOptionCount,
   });
   final FormFactor form;
   final String title;
@@ -169,6 +172,7 @@ class _ChoicePanel<T> extends StatelessWidget {
   final bool twoLine;
   final int columns;
   final ChoiceAction? action;
+  final bool showOptionCount;
 
   @override
   Widget build(BuildContext context) {
@@ -192,11 +196,12 @@ class _ChoicePanel<T> extends StatelessWidget {
                           : 17,
                     ),
               ),
-              Text(
-                tr('{0} 个', [options.length]),
-                style: (television ? text.bodyMedium : text.bodySmall)
-                    ?.copyWith(color: colors.onSurfaceVariant),
-              ),
+              if (showOptionCount)
+                Text(
+                  tr('{0} 个', [options.length]),
+                  style: (television ? text.bodyMedium : text.bodySmall)
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
             ],
           ),
         ),

@@ -170,12 +170,14 @@ Future<void> openDramaDetail(
   Drama drama, {
   bool autoplay = false,
   List<DramaSeason> seasonHints = const [],
+  bool seasonSeries = false,
 }) {
   Widget page(BuildContext context) => DetailPage(
     store: store,
     drama: drama,
     autoplay: autoplay,
     seasonHints: seasonHints,
+    seasonSeries: seasonSeries,
   );
 
   if (AppScope.formFactorOf(context) == FormFactor.window &&
@@ -195,11 +197,13 @@ class DetailPage extends StatefulWidget {
     required this.drama,
     this.autoplay = false,
     this.seasonHints = const [],
+    this.seasonSeries = false,
   });
   final LocalStore store;
   final Drama drama;
   final bool autoplay;
   final List<DramaSeason> seasonHints;
+  final bool seasonSeries;
 
   @override
   State<DetailPage> createState() => _DetailPageState();
@@ -239,6 +243,7 @@ class _DetailPageState extends State<DetailPage> {
       widget.store,
       widget.drama,
       seasonHints: widget.seasonHints,
+      seasonSeries: widget.seasonSeries,
     )..addListener(_detailsChanged);
   }
 
@@ -306,8 +311,11 @@ class _DetailPageState extends State<DetailPage> {
     final seasons = _details!.displaySeasons;
     _handle?.session.syncSeasons(seasons);
     _watched?.session.syncSeasons(seasons);
-    _handle?.session.syncMergedChoices(_details!.seasonChoices);
-    _watched?.session.syncMergedChoices(_details!.seasonChoices);
+    final merged = _details!.useMergedChoices
+        ? _details!.seasonChoices
+        : const <DramaSeason>[];
+    _handle?.session.syncMergedChoices(merged);
+    _watched?.session.syncMergedChoices(merged);
     _preopen();
     unawaited(_autoplay());
   }
@@ -445,7 +453,9 @@ class _DetailPageState extends State<DetailPage> {
       _handle = null;
       handle = docked;
       handle.session.syncSeasons(details.displaySeasons);
-      handle.session.syncMergedChoices(details.seasonChoices);
+      handle.session.syncMergedChoices(
+        details.useMergedChoices ? details.seasonChoices : const [],
+      );
       if (index != handle.session.index || !resume) {
         handle.session.start(index, position: position);
       } else if (handle.session.paused) {
@@ -456,7 +466,9 @@ class _DetailPageState extends State<DetailPage> {
       handle = _handle ?? _open(index, position: position);
       _handle = null;
       handle.session.syncSeasons(details.displaySeasons);
-      handle.session.syncMergedChoices(details.seasonChoices);
+      handle.session.syncMergedChoices(
+        details.useMergedChoices ? details.seasonChoices : const [],
+      );
       handle.session.start(index, position: position);
     }
     _watching = true;
@@ -693,14 +705,14 @@ class _DetailPageState extends State<DetailPage> {
                   child: _episodeHeader(details, m),
                 ),
               ),
-              if (details.seasonChoices.length > 1)
+              if (details.useMergedChoices)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(20 + left, 2, 20 + right, 0),
                     child: _mergedSeasonList(details, m),
                   ),
                 ),
-              if (details.seasonChoices.length <= 1 && details.groupCount > 1)
+              if (!details.useMergedChoices && details.groupCount > 1)
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height: m.chip + 2,
@@ -714,7 +726,7 @@ class _DetailPageState extends State<DetailPage> {
                     ),
                   ),
                 ),
-              if (details.seasonChoices.length <= 1)
+              if (!details.useMergedChoices)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(left, 12, right, 24),
                   sliver: SliverToBoxAdapter(
@@ -880,13 +892,12 @@ class _DetailPageState extends State<DetailPage> {
                               _seasonRow(details, m),
                             if (details.episodes.isNotEmpty) ...[
                               _episodeHeader(details, m),
-                              if (details.seasonChoices.length > 1)
+                              if (details.useMergedChoices)
                                 _mergedSeasonList(details, m),
-                              if (details.seasonChoices.length <= 1 &&
+                              if (!details.useMergedChoices &&
                                   details.groupCount > 1)
                                 _wideGroupBar(details, m),
-                              if (details.seasonChoices.length <= 1)
-                                _grid(details, m),
+                              if (!details.useMergedChoices) _grid(details, m),
                             ] else if (details.loading)
                               _loadingEpisodes(details.drama.episodes)
                             else
@@ -1021,17 +1032,17 @@ class _DetailPageState extends State<DetailPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(height: 48, child: _episodeHeader(details, m)),
-              if (details.seasonChoices.length > 1)
+              if (details.useMergedChoices)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: _mergedSeasonList(details, m),
                 ),
-              if (details.seasonChoices.length <= 1 && details.groupCount > 1)
+              if (!details.useMergedChoices && details.groupCount > 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: _wideGroupBar(details, m),
                 ),
-              if (details.seasonChoices.length <= 1)
+              if (!details.useMergedChoices)
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
                   child: _swipeGroups(details, m),
@@ -1235,8 +1246,10 @@ class _DetailPageState extends State<DetailPage> {
         drama.releaseStatus.isNotEmpty && drama.releaseStatus != 'unknown';
     final meta = [
       SourceSite.byId(drama.source).name,
-      if (details.seasonChoices.length > 1)
+      if (details.useMergedChoices)
         tr('共 {0} 集', [details.seasonChoices.length])
+      else if (details.episodes.isNotEmpty)
+        tr('共 {0} 集', [details.episodes.length])
       else if (drama.episodes > 0)
         tr('共 {0} 集', [drama.episodes]),
       if (m == _desktop && drama.category.isNotEmpty) drama.category,
@@ -1594,7 +1607,7 @@ class _DetailPageState extends State<DetailPage> {
 
   Widget _episodeTitle(DramaDetails details, _Metrics m) {
     final current = details.currentIndex;
-    final summary = details.seasonChoices.length > 1
+    final summary = details.useMergedChoices
         ? tr('{0} 集', [details.seasonChoices.length])
         : [
             tr('{0} 集', [details.episodes.length]),
@@ -1628,7 +1641,7 @@ class _DetailPageState extends State<DetailPage> {
           child: _episodeTitle(details, m),
         ),
       ),
-      if (details.seasonChoices.length <= 1)
+      if (!details.useMergedChoices)
         if (details.currentIndex case final current?)
           TextButton(
             onPressed: () => _locate(current),

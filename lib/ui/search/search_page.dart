@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../core_bridge.dart';
+import '../../diary_service.dart';
 import '../../drama_feed.dart';
 import '../../drama_series.dart';
 import '../../local_store.dart';
@@ -122,6 +123,7 @@ class _SearchPageState extends State<SearchPage> {
               final page = await SourceCatalog(_repository, site).search(query);
               return _GlobalSearchGroup(site, items: page.items);
             } catch (failure) {
+              DiaryService.add('[Search] ${site.name} 失败：$failure');
               return _GlobalSearchGroup(site, error: '$failure');
             }
           }(),
@@ -150,6 +152,7 @@ class _SearchPageState extends State<SearchPage> {
         wideWidth: 360,
         televisionWidth: 320,
       ),
+      showOptionCount: false,
     );
     if (!mounted || choice == null || choice == _scope) return;
     final query = _controller.text.trim();
@@ -258,8 +261,17 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  void _open(Drama drama, {List<DramaSeason> seasonHints = const []}) =>
-      openDramaDetail(context, widget.store, drama, seasonHints: seasonHints);
+  void _open(
+    Drama drama, {
+    List<DramaSeason> seasonHints = const [],
+    bool seasonSeries = false,
+  }) => openDramaDetail(
+    context,
+    widget.store,
+    drama,
+    seasonHints: seasonHints,
+    seasonSeries: seasonSeries,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -416,6 +428,7 @@ class _SearchPageState extends State<SearchPage> {
                 onOpen: (drama) => _open(
                   drama,
                   seasonHints: seriesById[drama.id]?.seasons ?? const [],
+                  seasonSeries: seriesById[drama.id]?.numberedSeasons ?? false,
                 ),
                 onMore: (drama) => quickFollow(context, widget.store, drama),
               ),
@@ -456,7 +469,20 @@ class _SearchPageState extends State<SearchPage> {
       0,
       (sum, group) => sum + group.items.length,
     );
-    if (total == 0 && _globalResults.every((group) => group.error.isEmpty)) {
+    final failed = _globalResults
+        .where((group) => group.error.isNotEmpty)
+        .length;
+    if (total == 0) {
+      if (failed == _globalResults.length) {
+        return StatusView(
+          key: const ValueKey('global-error'),
+          title: tr('搜索暂时不可用'),
+          message: tr('请稍后重试'),
+          icon: Icons.cloud_off_rounded,
+          action: tr('重试'),
+          onAction: () => _loadGlobalResults(_submitted),
+        );
+      }
       return StatusView(
         key: const ValueKey('global-empty'),
         title: tr('没有找到「{0}」', [_submitted]),
@@ -521,19 +547,6 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ),
             ),
-            for (final source in _globalResults)
-              if (source.error.isNotEmpty)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      tr('{0}：{1}', [source.site.name, source.error]),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
             if (series.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, 10, inset, 0),
@@ -592,7 +605,11 @@ class _SearchPageState extends State<SearchPage> {
         choices.add(DramaSeason(number: number, drama: group.drama));
       }
     }
-    _open(series.drama, seasonHints: choices);
+    _open(
+      series.drama,
+      seasonHints: choices,
+      seasonSeries: series.numberedSeasons,
+    );
   }
 
   Widget _recent(BuildContext context) => ListenableBuilder(
@@ -700,4 +717,6 @@ class _GlobalSeries {
   bool get merged =>
       variants.length > 1 ||
       variants.any((variant) => variant.group.seasons.isNotEmpty);
+  bool get numberedSeasons =>
+      variants.any((variant) => variant.group.numberedSeasons);
 }

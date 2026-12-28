@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'core_bridge.dart';
-import 'drama_series.dart';
 import 'follow_state.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -16,6 +15,7 @@ class DramaDetails extends ChangeNotifier {
     this.store,
     Drama drama, {
     List<DramaSeason> seasonHints = const [],
+    this.seasonSeries = false,
   }) : _drama = repository.catalogUpdates.current(drama),
        _epoch = store.profileEpoch {
     _seasonHints = seasonHints;
@@ -26,6 +26,7 @@ class DramaDetails extends ChangeNotifier {
   final AppRepository repository;
   final LocalStore store;
   final int _epoch;
+  final bool seasonSeries;
   Drama _drama;
   List<Episode> _episodes = const [];
   List<DramaSeason> _seasons = const [];
@@ -44,9 +45,8 @@ class DramaDetails extends ChangeNotifier {
   List<DramaSeason> get seasons => _seasons;
   List<DramaSeason> get seasonChoices => _seasonHints;
   bool get showSeasons =>
-      _seasonHints.length <= 1 &&
-      _seasons.isNotEmpty &&
-      dramaTitleHasSeason(_drama.title);
+      _seasons.isNotEmpty && (seasonSeries || _seasonHints.length <= 1);
+  bool get useMergedChoices => _seasonHints.length > 1 && !showSeasons;
   List<DramaSeason> get displaySeasons => showSeasons ? _seasons : const [];
   String get warning => _warning;
   String? get error => _error;

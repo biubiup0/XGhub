@@ -124,12 +124,14 @@ class ExplorePageState extends State<ExplorePage> {
     Drama drama, {
     bool autoplay = false,
     List<DramaSeason> seasonHints = const [],
+    bool seasonSeries = false,
   }) => openDramaDetail(
     context,
     widget.store,
     drama,
     autoplay: autoplay,
     seasonHints: seasonHints,
+    seasonSeries: seasonSeries,
   );
 
   String _tabName(CatalogCategory tab) =>
@@ -629,6 +631,7 @@ class ExplorePageState extends State<ExplorePage> {
             onOpen: (drama) => _open(
               drama,
               seasonHints: seriesById[drama.id]?.seasons ?? const [],
+              seasonSeries: seriesById[drama.id]?.numberedSeasons ?? false,
             ),
             onMore: (drama) => quickFollow(context, widget.store, drama),
           ),
