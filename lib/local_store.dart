@@ -1152,9 +1152,15 @@ class LocalStore extends ChangeNotifier {
     required String name,
     required String identifier,
     required String note,
+    required String remark,
   }) => _setting('moduleEdits', {
     ...moduleEdits,
-    id: {'name': name, 'identifier': identifier, 'note': note},
+    id: {
+      'name': name,
+      'identifier': identifier,
+      'note': note,
+      'remark': remark,
+    },
   });
   Future<void> clearModuleEdit(String id) => _setting('moduleEdits', {
     for (final entry in moduleEdits.entries)

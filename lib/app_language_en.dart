@@ -1408,4 +1408,6 @@ const englishTexts = <String, String>{
   '使用默认头像': 'Use default avatar',
   '头像修改失败：{0}': 'Failed to change avatar: {0}',
   'GitHub 项目主页': 'GitHub project',
+  '资源原始文本': 'Original resource text',
+  '备注：{0}': 'Remark: {0}',
 };

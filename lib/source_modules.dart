@@ -49,6 +49,7 @@ class SourceModule {
     this.token = '',
     this.error = '',
     this.aliasId = '',
+    this.remark = '',
   });
   factory SourceModule.fromJson(Map<String, dynamic> json) => SourceModule(
     id: json['id'] as String? ?? '',
@@ -71,6 +72,7 @@ class SourceModule {
     token: json['token'] as String? ?? '',
     error: json['error'] as String? ?? '',
     aliasId: json['aliasId'] as String? ?? '',
+    remark: json['remark'] as String? ?? '',
   );
   final String id;
   final String name;
@@ -86,6 +88,7 @@ class SourceModule {
   final String token;
   final String error;
   final String aliasId;
+  final String remark;
 
   String get displayId => aliasId.isEmpty ? id : aliasId;
 }

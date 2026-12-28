@@ -42,7 +42,7 @@ class ExploreFeed extends ChangeNotifier {
   String? _resumeSource;
   String? _resumeTab;
   int _resumeRevision = -1;
-  WatchEntry? _resumeEntry;
+  List<WatchEntry>? _resumeEntries;
   bool _disposed = false;
 
   Listenable get structure => _structure;
@@ -101,23 +101,26 @@ class ExploreFeed extends ChangeNotifier {
 
   int? rankIn(CatalogCategory tab, Drama drama) => _rankings[tab.id]?[drama.id];
 
-  WatchEntry? resumeIn(CatalogCategory tab) {
-    if (!store.exploreBanner) return null;
+  List<WatchEntry> resumeEntriesIn(CatalogCategory tab) {
+    if (!store.exploreBanner) return const [];
     final source = this.source;
-    if (source == null || tab.id != tabs.first.id) return null;
+    if (source == null || tab.id != tabs.first.id) return const [];
     final revision = store.libraryRevision;
     if (_resumeSource == source.id &&
         _resumeTab == tab.id &&
-        _resumeRevision == revision) {
-      return _resumeEntry;
+        _resumeRevision == revision &&
+        _resumeEntries != null) {
+      return _resumeEntries!;
     }
     _resumeSource = source.id;
     _resumeTab = tab.id;
     _resumeRevision = revision;
-    return _resumeEntry = store.history
+    return _resumeEntries = store.history
         .where((entry) => entry.drama.source == source.id)
-        .firstOrNull;
+        .toList(growable: false);
   }
+
+  WatchEntry? resumeIn(CatalogCategory tab) => resumeEntriesIn(tab).firstOrNull;
 
   Drama? featuredIn(CatalogCategory tab) =>
       store.exploreBanner && tab.id == recommendTab.id && resumeIn(tab) == null
@@ -157,7 +160,7 @@ class ExploreFeed extends ChangeNotifier {
     _resumeSource = null;
     _resumeTab = null;
     _resumeRevision = -1;
-    _resumeEntry = null;
+    _resumeEntries = null;
     if (id.isEmpty) {
       _catalog = null;
       return;

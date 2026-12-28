@@ -661,23 +661,13 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   Widget? _hero(ExploreFeed explore, CatalogCategory tab) {
-    if (explore.resumeIn(tab) case final entry?) {
-      final drama = entry.drama;
-      final total = drama.episodes;
-      final next = entry.finished && entry.episode < total
-          ? entry.episode + 1
-          : entry.episode;
-      return ExploreHero(
-        key: ValueKey(('resume', drama.id)),
-        drama: drama,
-        kicker: tr('继续观看'),
-        meta: total > 0
-            ? tr('看到第 {0} 集 · 共 {1} 集', [entry.episode, total])
-            : tr('看到第 {0} 集', [entry.episode]),
-        progress: total > 0 ? entry.episode / total : null,
-        action: tr('继续第 {0} 集', [next]),
-        onPlay: () => _open(drama, autoplay: true),
-        onDetail: () => _open(drama),
+    final resumes = explore.resumeEntriesIn(tab);
+    if (resumes.isNotEmpty) {
+      return _ResumeHeroSwitcher(
+        key: ValueKey(('resume', explore.source?.id ?? '')),
+        entries: resumes,
+        onPlay: (drama) => _open(drama, autoplay: true),
+        onDetail: _open,
       );
     }
     if (explore.featuredIn(tab) case final drama?) {
@@ -905,4 +895,112 @@ class _CategoryPageState extends State<_CategoryPage> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, this);
+}
+
+class _ResumeHeroSwitcher extends StatefulWidget {
+  const _ResumeHeroSwitcher({
+    super.key,
+    required this.entries,
+    required this.onPlay,
+    required this.onDetail,
+  });
+  final List<WatchEntry> entries;
+  final ValueChanged<Drama> onPlay;
+  final ValueChanged<Drama> onDetail;
+
+  @override
+  State<_ResumeHeroSwitcher> createState() => _ResumeHeroSwitcherState();
+}
+
+class _ResumeHeroSwitcherState extends State<_ResumeHeroSwitcher> {
+  var _index = 0;
+  var _direction = 1;
+  var _drag = 0.0;
+
+  @override
+  void didUpdateWidget(covariant _ResumeHeroSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.entries.isEmpty) {
+      _index = 0;
+      return;
+    }
+    final oldId = _index < oldWidget.entries.length
+        ? oldWidget.entries[_index].drama.id
+        : null;
+    final found = oldId == null
+        ? -1
+        : widget.entries.indexWhere((entry) => entry.drama.id == oldId);
+    _index = found >= 0 ? found : _index.clamp(0, widget.entries.length - 1);
+    _drag = 0;
+  }
+
+  void _switch(int direction) {
+    final count = widget.entries.length;
+    if (count < 2) return;
+    final next = (_index + direction + count) % count;
+    if (next == _index) return;
+    setState(() {
+      _direction = direction;
+      _index = next;
+    });
+  }
+
+  void _dragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final moved = velocity.abs() >= 250 || _drag.abs() >= 40;
+    final direction = velocity != 0
+        ? (velocity < 0 ? 1 : -1)
+        : (_drag < 0 ? 1 : -1);
+    _drag = 0;
+    if (moved) _switch(direction);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.entries.isEmpty) return const SizedBox.shrink();
+    final entry = widget.entries[_index];
+    final drama = entry.drama;
+    final total = drama.episodes;
+    final next = entry.finished && entry.episode < total
+        ? entry.episode + 1
+        : entry.episode;
+    final currentKey = ValueKey(('resume', drama.id));
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: (_) => _drag = 0,
+      onHorizontalDragUpdate: (details) => _drag += details.primaryDelta ?? 0,
+      onHorizontalDragEnd: _dragEnd,
+      onHorizontalDragCancel: () => _drag = 0,
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.medium),
+        transitionBuilder: (child, animation) {
+          final incoming = child.key == currentKey;
+          final sign = _direction * (incoming ? 1 : -1);
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(sign * .12, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: FadeTransition(opacity: animation, child: child),
+          );
+        },
+        child: KeyedSubtree(
+          key: currentKey,
+          child: ExploreHero(
+            drama: drama,
+            kicker: widget.entries.length > 1
+                ? '${tr('继续观看')} · ${_index + 1}/${widget.entries.length}'
+                : tr('继续观看'),
+            meta: total > 0
+                ? tr('看到第 {0} 集 · 共 {1} 集', [entry.episode, total])
+                : tr('看到第 {0} 集', [entry.episode]),
+            progress: total > 0 ? entry.episode / total : null,
+            action: tr('继续第 {0} 集', [next]),
+            onPlay: () => widget.onPlay(drama),
+            onDetail: () => widget.onDetail(drama),
+          ),
+        ),
+      ),
+    );
+  }
 }

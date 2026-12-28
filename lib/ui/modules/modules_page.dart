@@ -389,6 +389,7 @@ class _ModulesPageState extends State<ModulesPage>
       token: module.token,
       error: module.error,
       aliasId: edit['identifier'] ?? '',
+      remark: edit['remark'] ?? '',
     );
   }
 
@@ -400,6 +401,7 @@ class _ModulesPageState extends State<ModulesPage>
         name: edit?['name'] ?? module.name,
         identifier: edit?['identifier'] ?? module.id,
         note: edit?['note'] ?? module.description,
+        remark: edit?['remark'] ?? '',
         hasEdit: edit != null,
       ),
     );
@@ -412,6 +414,7 @@ class _ModulesPageState extends State<ModulesPage>
         name: values.name,
         identifier: values.identifier,
         note: values.note,
+        remark: values.remark,
       );
     }
     if (mounted) setState(() {});
@@ -1060,6 +1063,7 @@ class _InstalledCard extends StatelessWidget {
           Text(module.error, style: TextStyle(color: colors.error))
         else ...[
           if (module.description.isNotEmpty) Text(module.description),
+          if (module.remark.isNotEmpty) Text(tr('备注：{0}', [module.remark])),
           if (update case final update?)
             Text(
               tr('可更新到 {0}', [update.version]),
@@ -1313,6 +1317,7 @@ class _ModuleDetails extends StatelessWidget {
             television
                 ? _FoldedText(module.description, maxLines: 3)
                 : Text(module.description),
+          if (module.remark.isNotEmpty) Text(tr('备注：{0}', [module.remark])),
           if (television)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -1600,15 +1605,18 @@ class _ModuleEditValues {
     required this.name,
     required this.identifier,
     required this.note,
+    required this.remark,
   }) : reset = false;
   const _ModuleEditValues.reset()
     : reset = true,
       name = '',
       identifier = '',
-      note = '';
+      note = '',
+      remark = '';
   final String name;
   final String identifier;
   final String note;
+  final String remark;
   final bool reset;
 }
 
@@ -1617,11 +1625,13 @@ class _ModuleEditDialog extends StatefulWidget {
     required this.name,
     required this.identifier,
     required this.note,
+    required this.remark,
     required this.hasEdit,
   });
   final String name;
   final String identifier;
   final String note;
+  final String remark;
   final bool hasEdit;
 
   @override
@@ -1632,6 +1642,7 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
   late final _name = TextEditingController(text: widget.name);
   late final _identifier = TextEditingController(text: widget.identifier);
   late final _note = TextEditingController(text: widget.note);
+  late final _remark = TextEditingController(text: widget.remark);
   String? _nameError;
   String? _identifierError;
 
@@ -1640,6 +1651,7 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
     _name.dispose();
     _identifier.dispose();
     _note.dispose();
+    _remark.dispose();
     super.dispose();
   }
 
@@ -1657,6 +1669,7 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
         name: name,
         identifier: identifier,
         note: _note.text.trim(),
+        remark: _remark.text.trim(),
       ),
     );
   }
@@ -1710,9 +1723,21 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  Text(tr('备注'), style: labelStyle),
+                  Text(tr('资源原始文本'), style: labelStyle),
                   FormTextField(
                     controller: _note,
+                    multiline: true,
+                    decoration: const InputDecoration(),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(tr('备注'), style: labelStyle),
+                  FormTextField(
+                    controller: _remark,
                     multiline: true,
                     decoration: const InputDecoration(),
                   ),
