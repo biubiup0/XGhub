@@ -27,16 +27,22 @@ class _PlaybackPreparing extends StatelessWidget {
   const _PlaybackPreparing();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: Colors.black,
-    body: Center(
-      child: SizedBox(
-        width: 38,
-        height: 38,
-        child: CircularProgressIndicator(strokeWidth: 3),
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = dark
+        ? Theme.of(context).colorScheme.surface
+        : Colors.white;
+    return Scaffold(
+      backgroundColor: background,
+      body: const Center(
+        child: SizedBox(
+          width: 38,
+          height: 38,
+          child: CircularProgressIndicator(strokeWidth: 3),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class PlaybackPage extends StatefulWidget {
