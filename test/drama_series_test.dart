@@ -32,6 +32,16 @@ void main() {
     expect(groups.single.seasons.map((season) => season.number), [1, 2]);
   });
 
+  test('merges exactly identical titles into one group', () {
+    final groups = groupDramaSeries([
+      _drama('a', '丝袜高跟诱惑道具抽插骚穴呻吟'),
+      _drama('b', '丝袜高跟诱惑道具抽插骚穴呻吟'),
+    ]);
+    expect(groups, hasLength(1));
+    expect(groups.single.title, '丝袜高跟诱惑道具抽插骚穴呻吟');
+    expect(groups.single.seasons, hasLength(2));
+  });
+
   test('does not turn year suffixes into seasons', () {
     final groups = groupDramaSeries([
       _drama('a', '家 2011'),

@@ -1656,7 +1656,7 @@ class _DetailPageState extends State<DetailPage> {
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: selected ? null : () => unawaited(_selectSeason(season)),
+        onTap: selected ? null : () => unawaited(_playMergedSeason(season)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
           child: Row(
@@ -1738,6 +1738,17 @@ class _DetailPageState extends State<DetailPage> {
     collapsed: AppScope.formFactorOf(context) == FormFactor.window,
     onSelected: (season) => unawaited(_selectSeason(season)),
   );
+
+  Future<void> _playMergedSeason(DramaSeason season) async {
+    final details = _details!;
+    if (season.drama.id != details.drama.id) {
+      _handle?.dispose();
+      _handle = null;
+      await details.selectSeason(season);
+    }
+    if (!mounted || !details.allowed || !_ready) return;
+    await _play(details.resumeIndex, resume: true);
+  }
 
   Future<void> _selectSeason(DramaSeason season) async {
     final details = _details!;

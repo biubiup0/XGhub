@@ -186,28 +186,24 @@ List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
       continue;
     }
 
-    final byNumber = <int, Drama>{};
-    for (final index in indices) {
-      final number = parsed[index].number ?? 1;
-      byNumber.putIfAbsent(number, () => items[index]);
-    }
-    if (byNumber.length < 2) {
-      // These are duplicates of one season rather than a real season set.
-      for (final index in indices) {
-        if (consumed.add(index)) {
-          result.add(_single(items[index], parsed[index]));
-        }
-      }
-      continue;
-    }
+    final unnumbered = indices.every((index) => parsed[index].number == null);
+    final ordered = [...indices]
+      ..sort((a, b) {
+        final an = parsed[a].number ?? (unnumbered ? 0 : 1);
+        final bn = parsed[b].number ?? (unnumbered ? 0 : 1);
+        final byNumber = an.compareTo(bn);
+        return byNumber != 0 ? byNumber : a.compareTo(b);
+      });
     for (final index in indices) {
       consumed.add(index);
     }
-    final numbers = byNumber.keys.toList()..sort();
-    final seasons = [
-      for (final number in numbers)
-        DramaSeason(number: number, drama: byNumber[number]!),
-    ];
+    final seasons = <DramaSeason>[];
+    for (var ordinal = 0; ordinal < ordered.length; ordinal++) {
+      final index = ordered[ordinal];
+      final parsedNumber = parsed[index].number;
+      final number = parsedNumber ?? (unnumbered ? ordinal + 1 : 1);
+      seasons.add(DramaSeason(number: number, drama: items[index]));
+    }
     final lead = seasons.first.drama.copyWith(title: value.base);
     result.add(
       DramaSeriesGroup(
