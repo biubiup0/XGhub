@@ -82,7 +82,6 @@ class TelevisionDetail extends StatefulWidget {
     required this.onEpisode,
     required this.onSeason,
     required this.onDescription,
-    this.onOtherFollows,
   });
   final DramaDetails details;
   final LocalStore store;
@@ -91,7 +90,6 @@ class TelevisionDetail extends StatefulWidget {
   final ValueChanged<int> onEpisode;
   final ValueChanged<DramaSeason> onSeason;
   final VoidCallback onDescription;
-  final VoidCallback? onOtherFollows;
 
   @override
   State<TelevisionDetail> createState() => TelevisionDetailState();
@@ -114,7 +112,7 @@ class TelevisionDetailState extends State<TelevisionDetail> {
 
   DramaDetails get _details => widget.details;
   List<Episode> get _episodes => _details.episodes;
-  bool get _seasoned => _details.seasons.length > 1;
+  bool get _seasoned => _details.displaySeasons.length > 1;
   bool get _ranged => _episodes.length > 40;
 
   int get _rangeSize {
@@ -129,16 +127,13 @@ class TelevisionDetailState extends State<TelevisionDetail> {
   int get _end => math.min(_start + _rangeSize, _episodes.length);
   int get _rows => ((_end - _start) / _columns).ceil();
   int get _maxTop => math.max(0, _rows - 2);
-  int get _actionCount =>
-      2 +
-      (widget.onOtherFollows == null ? 0 : 1) +
-      (_details.drama.description.isEmpty ? 0 : 1);
+  int get _actionCount => 2 + (_details.drama.description.isEmpty ? 0 : 1);
 
   int get _seasonIndex =>
       _season ??
       math.max(
         0,
-        _details.seasons.indexWhere(
+        _details.displaySeasons.indexWhere(
           (season) => season.drama.id == _details.drama.id,
         ),
       );
@@ -298,7 +293,10 @@ class TelevisionDetailState extends State<TelevisionDetail> {
       case _Row.actions:
         _action = (_action + delta).clamp(0, _actionCount - 1);
       case _Row.seasons:
-        _season = (_seasonIndex + delta).clamp(0, _details.seasons.length - 1);
+        _season = (_seasonIndex + delta).clamp(
+          0,
+          _details.displaySeasons.length - 1,
+        );
       case _Row.ranges:
         final range = (_range + delta).clamp(0, _rangeCount - 1);
         if (range != _range) {
@@ -332,7 +330,7 @@ class TelevisionDetailState extends State<TelevisionDetail> {
       case _Row.actions:
         _actionItems[_action].$5();
       case _Row.seasons:
-        widget.onSeason(_details.seasons[_seasonIndex]);
+        widget.onSeason(_details.displaySeasons[_seasonIndex]);
       case _Row.ranges:
         _move(() => _enter(_Row.grid));
       case _Row.grid:
@@ -727,14 +725,6 @@ class TelevisionDetailState extends State<TelevisionDetail> {
         20.0,
         _toggleFollow,
       ),
-      if (widget.onOtherFollows case final onOtherFollows?)
-        (
-          Icons.group_add_outlined,
-          tr('为其他用户追剧'),
-          FontWeight.w500,
-          20.0,
-          onOtherFollows,
-        ),
       if (_details.drama.description.isNotEmpty)
         (
           Icons.notes_rounded,
@@ -812,7 +802,7 @@ class TelevisionDetailState extends State<TelevisionDetail> {
         lead: _inset - 12,
         spacing: 6,
         children: [
-          for (final (index, season) in _details.seasons.indexed)
+          for (final (index, season) in _details.displaySeasons.indexed)
             Builder(
               key: _key(_seasonKeys, index),
               builder: (context) {

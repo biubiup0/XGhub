@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'core_bridge.dart';
+import 'drama_series.dart';
 import 'follow_state.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -41,6 +42,10 @@ class DramaDetails extends ChangeNotifier {
   Drama get drama => _drama;
   List<Episode> get episodes => _episodes;
   List<DramaSeason> get seasons => _seasons;
+  bool get showSeasons =>
+      _seasons.isNotEmpty &&
+      (_seasonHints.length > 1 || dramaTitleHasSeason(_drama.title));
+  List<DramaSeason> get displaySeasons => showSeasons ? _seasons : const [];
   String get warning => _warning;
   String? get error => _error;
   String get errorCode => _errorCode;

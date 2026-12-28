@@ -152,6 +152,8 @@ DramaSeriesGroup _single(Drama drama, _ParsedSeriesTitle? parsed) =>
 
 int? dramaSeriesSeasonNumber(String title) => _parseSeriesTitle(title)?.number;
 
+bool dramaTitleHasSeason(String title) => _parseSeriesTitle(title) != null;
+
 List<DramaSeriesGroup> groupDramaSeries(List<Drama> items) {
   if (items.length < 2) {
     return [

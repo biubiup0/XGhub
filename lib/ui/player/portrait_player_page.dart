@@ -642,6 +642,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               key: const ValueKey('gestures'),
               session: session,
               enabled: !_pinching && !_session.locked,
+              levels: widget.store.playbackPreferences.swipeLevels,
+              episodes: widget.store.playbackPreferences.swipeEpisodes,
               child: LayoutBuilder(
                 builder: (context, constraints) => GestureDetector(
                   behavior: HitTestBehavior.opaque,
