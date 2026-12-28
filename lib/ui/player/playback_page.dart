@@ -22,23 +22,56 @@ import 'player_page.dart';
 import 'portrait_player_page.dart';
 import 'television_player_page.dart';
 import 'window_fullscreen.dart';
+import '../widgets/cover_image.dart';
 
 class _PlaybackPreparing extends StatelessWidget {
-  const _PlaybackPreparing();
+  const _PlaybackPreparing({required this.session});
+
+  final PlaybackSession session;
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final background = dark
-        ? Theme.of(context).colorScheme.surface
-        : Colors.white;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final background = dark ? theme.colorScheme.surface : Colors.white;
+    final drama = session.detail.drama;
+    final width = (MediaQuery.sizeOf(context).shortestSide * .28)
+        .clamp(96.0, 168.0)
+        .toDouble();
     return Scaffold(
       backgroundColor: background,
-      body: const Center(
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: CircularProgressIndicator(strokeWidth: 3),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: width,
+                  height: width * 1.5,
+                  child: DramaCover(drama: drama, radius: 14, details: false),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  drama.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const SizedBox.square(
+                  dimension: 32,
+                  child: CircularProgressIndicator(strokeWidth: 2.6),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -493,7 +526,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
       fit: StackFit.expand,
       children: [
         ExcludeFocus(child: IgnorePointer(child: page)),
-        const _PlaybackPreparing(),
+        _PlaybackPreparing(session: _session),
       ],
     );
   }
