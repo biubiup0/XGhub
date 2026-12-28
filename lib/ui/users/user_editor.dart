@@ -34,7 +34,8 @@ class _UserEditorState extends State<UserEditor> {
   final _confirm = TextEditingController();
   late final _sources = {
     ...?widget.profile?.sources,
-    if (widget.profile == null)
+    if (widget.profile == null ||
+        (widget.profile!.admin && widget.profile!.sources.isEmpty))
       for (final site in SourceSite.values) site.id,
   };
   late var _download = widget.profile?.download ?? true;
@@ -75,6 +76,9 @@ class _UserEditorState extends State<UserEditor> {
   }
 
   void _save() => _run(() async {
+    if (_admin && _sources.isEmpty) {
+      throw StateError(tr('请至少勾选一个站源'));
+    }
     if (!_clearPin && _pin.text != _confirm.text) {
       throw StateError(tr('两次输入的密码不一致'));
     }
@@ -322,74 +326,74 @@ class _UserEditorState extends State<UserEditor> {
             ],
           ),
         ],
-        if (!_admin) ...[
-          const SizedBox(height: 12),
-          GroupCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tr('允许访问的站源'),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+        const SizedBox(height: 12),
+        GroupCard(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr('允许访问的站源'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    tr('已选 {0} 个', [
+                      SourceSite.values
+                          .where((site) => _sources.contains(site.id))
+                          .length,
+                    ]),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = (constraints.maxWidth / 200).floor().clamp(
+                    1,
+                    4,
+                  );
+                  final sites = SourceSite.values;
+                  return Column(
+                    children: [
+                      for (var row = 0; row < sites.length; row += columns)
+                        Row(
+                          children: [
+                            for (var i = row; i < row + columns; i++)
+                              Expanded(
+                                child: i < sites.length
+                                    ? _SourceCheck(
+                                        name: sites[i].name,
+                                        value: _sources.contains(sites[i].id),
+                                        onChanged: (value) => setState(
+                                          () => value
+                                              ? _sources.add(sites[i].id)
+                                              : _sources.remove(sites[i].id),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                          ],
                         ),
-                      ),
-                    ),
-                    Text(
-                      tr('已选 {0} 个', [
-                        SourceSite.values
-                            .where((site) => _sources.contains(site.id))
-                            .length,
-                      ]),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                },
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = (constraints.maxWidth / 200).floor().clamp(
-                      1,
-                      4,
-                    );
-                    final sites = SourceSite.values;
-                    return Column(
-                      children: [
-                        for (var row = 0; row < sites.length; row += columns)
-                          Row(
-                            children: [
-                              for (var i = row; i < row + columns; i++)
-                                Expanded(
-                                  child: i < sites.length
-                                      ? _SourceCheck(
-                                          name: sites[i].name,
-                                          value: _sources.contains(sites[i].id),
-                                          onChanged: (value) => setState(
-                                            () => value
-                                                ? _sources.add(sites[i].id)
-                                                : _sources.remove(sites[i].id),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                            ],
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+        if (!_admin) ...[
           const SizedBox(height: 12),
           GroupCard(
             children: [
@@ -413,7 +417,9 @@ class _UserEditorState extends State<UserEditor> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              tr('管理员可以访问全部站源和功能；如需限制其他用户切回管理员，可为管理员设置密码。'),
+              tr(
+                '管理员可在上方站源选择中限制可用站源；未勾选的站源不会出现在发现页、追剧和搜索中。如需限制其他用户切回管理员，可为管理员设置密码。',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.6,

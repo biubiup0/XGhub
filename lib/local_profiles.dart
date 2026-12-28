@@ -29,7 +29,8 @@ class LocalProfile {
   final String pinHash;
   final String avatar;
   bool get protected => salt.isNotEmpty && pinHash.isNotEmpty;
-  bool allows(String source) => admin || sources.contains(source);
+  bool allows(String source) =>
+      sources.contains(source) || (admin && sources.isEmpty);
 
   Map<String, dynamic> toJson() => {
     'id': id,

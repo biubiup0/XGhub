@@ -1447,4 +1447,7 @@ const englishTexts = <String, String>{
   '向下': 'Down',
   '向右': 'Right',
   '头像已更新': 'Avatar updated',
+  '请至少勾选一个站源': 'Select at least one source',
+  '管理员可在上方站源选择中限制可用站源；未勾选的站源不会出现在发现页、追剧和搜索中。如需限制其他用户切回管理员，可为管理员设置密码。':
+      'Administrators can restrict available sources above. Unselected sources will not appear in Discover, Following, or Search. Set an administrator password to limit switching back to the administrator.',
 };
