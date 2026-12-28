@@ -108,7 +108,6 @@ void main() {
       expect(store.displayMode, 'pad');
       expect(store.themeMode, 'dark');
       expect(store.themeColor, ThemeColor.teal);
-      expect(store.followSystemColor, isFalse);
       expect(store.autoExport, isTrue);
       expect(store.checkUpdates, isFalse);
       expect(store.sideBarExpanded, isFalse);
@@ -436,10 +435,8 @@ void main() {
       await store.toggleFavorite(first);
       await store.saveWatch(watching(first, episode: 2, position: 11));
       await store.setThemeMode('dark');
-      await store.setFollowSystemColor(false);
       await store.setThemeColor(ThemeColor.violet);
       await store.setAutoExport(true);
-      await store.setShareUsage(false);
       await store.setHistoryTab(false);
       final backup = await store.exportBackup();
       expect(backup, isNot(contains('stays-local')));
@@ -447,10 +444,8 @@ void main() {
       await store.toggleFavorite(first);
       await store.clearHistory();
       await store.setThemeMode('light');
-      await store.setFollowSystemColor(true);
       await store.setThemeColor(ThemeColor.blue);
       await store.setAutoExport(false);
-      await store.setShareUsage(true);
       await store.setHistoryTab(true);
       await store.importBackup(backup);
 
@@ -458,10 +453,8 @@ void main() {
       expect(restarted.favorites.single.id, first.id);
       expect(restarted.watched(first.id)?.position, 11);
       expect(restarted.themeMode, 'dark');
-      expect(restarted.followSystemColor, isFalse);
       expect(restarted.themeColor, ThemeColor.violet);
       expect(restarted.autoExport, isTrue);
-      expect(restarted.shareUsage, isFalse);
       expect(restarted.historyTab, isFalse);
       expect(restarted.preferences.getString('plugin_secret'), 'stays-local');
     });

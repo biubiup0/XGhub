@@ -25,13 +25,6 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
   _backgroundStarted = true;
   final repository = AppScope.of(context).repository;
   unawaited(repository.updateBundledModules().catchError((_) => false));
-  if (store.shareUsage) {
-    unawaited(
-      currentAppVersion()
-          .then((current) => repository.reportUsage(current))
-          .catchError((_) {}),
-    );
-  }
 }
 
 Future<void> runStartupChecks(

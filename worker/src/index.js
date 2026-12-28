@@ -1,6 +1,4 @@
 const repository = 'Xanerix/guoapp';
-const platforms = new Set(['android', 'ios', 'windows', 'darwin', 'linux']);
-const builds = new Set(['guoapp', 'hongguojian', 'zhenguojian']);
 const moduleClientHeader = 'guoapp';
 const moduleIdPattern = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const moduleFilePattern = /^[A-Za-z0-9._-]+\.zip$/;
@@ -13,9 +11,6 @@ const json = (body, status = 200, extraHeaders = {}) =>
     status,
     headers: { 'Content-Type': 'application/json', ...extraHeaders },
   });
-
-const beijingDay = () =>
-  new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 const timingSafeEqual = (a, b) => {
   const left = new TextEncoder().encode(a);
@@ -168,31 +163,7 @@ export default {
       ).first('value');
       return json(latest ? JSON.parse(latest) : {});
     }
-    if (request.method !== 'POST' || url.pathname !== '/v1/ping') {
-      return new Response('Not Found', { status: 404 });
-    }
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: 'invalid' }, 400);
-    }
-    const { id, version, platform, build } = body ?? {};
-    if (
-      !/^[0-9a-f]{32}$/.test(id) ||
-      !/^\d+\.\d+\.\d+\+\d+$/.test(version) ||
-      !platforms.has(platform) ||
-      !builds.has(build)
-    ) {
-      return json({ error: 'invalid' }, 400);
-    }
-    await env.DB.prepare(
-      `INSERT INTO pings (day, id, version, platform, build) VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT (day, id) DO UPDATE SET version = excluded.version, platform = excluded.platform, build = excluded.build`,
-    )
-      .bind(beijingDay(), id, version, platform, build)
-      .run();
-    return new Response(null, { status: 204 });
+    return new Response('Not Found', { status: 404 });
   },
 
   async scheduled(_, env) {

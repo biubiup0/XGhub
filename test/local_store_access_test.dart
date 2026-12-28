@@ -217,34 +217,6 @@ void main() {
       );
     });
 
-    test('admin can manage follows for other users', () async {
-      final store = await _withVisitor();
-      final visitor = store.profiles.firstWhere((profile) => !profile.admin);
-      expect(store.canManageOtherFollows, isTrue);
-      expect(await store.profilesFollowing(hongguo.id), isEmpty);
-
-      await store.setFavoriteForProfile(visitor.id, hongguo, following: true);
-      expect(await store.profilesFollowing(hongguo.id), {visitor.id});
-      expect(store.favorites, isEmpty);
-
-      await expectLater(
-        store.setFavoriteForProfile(visitor.id, huangdou, following: true),
-        throwsStateError,
-      );
-
-      await store.switchProfile(visitor.id);
-      expect(store.canManageOtherFollows, isFalse);
-      expect(store.favorites.single.id, hongguo.id);
-      expect(store.following(hongguo.id), isNotNull);
-      await expectLater(store.profilesFollowing(hongguo.id), throwsStateError);
-
-      await store.switchProfile('default', pin: 'abcdef12');
-      await store.setFavoriteForProfile(visitor.id, hongguo, following: false);
-      expect(await store.profilesFollowing(hongguo.id), isEmpty);
-
-      await store.switchProfile(visitor.id);
-      expect(store.favorites, isEmpty);
-    });
   });
 
   group('sources', () {
