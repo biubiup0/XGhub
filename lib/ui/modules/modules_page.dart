@@ -64,7 +64,7 @@ List<SourceModule> _arranged(List<SourceModule> modules, List<String> order) {
   return [for (final id in order) ?byId.remove(id), ...byId.values];
 }
 
-List<String> get _tabLabels => [tr('已安装'), tr('在线仓库'), tr('内置'), tr('手动')];
+List<String> get _tabLabels => [tr('已安装'), tr('在线仓库'), tr('手动')];
 
 class _ModulesPageState extends State<ModulesPage>
     with SingleTickerProviderStateMixin {
@@ -75,6 +75,11 @@ class _ModulesPageState extends State<ModulesPage>
   String? _error;
   ModuleStore? _index;
   String? _indexError;
+  String _indexRepository = '';
+  bool _indexLoading = false;
+  late final _repositoryController = TextEditingController(
+    text: _store.moduleRepositoryUrl,
+  );
   bool _busy = false;
   var _revision = 0;
   final _groupsScope = FocusScopeNode(
@@ -99,13 +104,13 @@ class _ModulesPageState extends State<ModulesPage>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refresh();
-      _loadIndex();
     });
   }
 
   @override
   void dispose() {
     _tabs.dispose();
+    _repositoryController.dispose();
     _groupsScope.dispose();
     _detailScope.dispose();
     for (final node in _groupFocus) {
@@ -134,15 +139,38 @@ class _ModulesPageState extends State<ModulesPage>
   }
 
   Future<void> _loadIndex() async {
+    final address = _repositoryController.text.trim();
+    if (address.isEmpty) {
+      setState(() {
+        _index = null;
+        _indexError = null;
+        _indexRepository = '';
+      });
+      _show(tr('请输入仓库地址'));
+      return;
+    }
     setState(() {
       _index = null;
       _indexError = null;
+      _indexLoading = true;
     });
     try {
-      final index = await _repository.moduleIndex();
-      if (mounted) setState(() => _index = index);
+      final index = await _repository.moduleIndex(repository: address);
+      await _store.setModuleRepositoryUrl(address);
+      if (mounted) {
+        setState(() {
+          _index = index;
+          _indexRepository = address;
+          _indexLoading = false;
+        });
+      }
     } catch (failure) {
-      if (mounted) setState(() => _indexError = '$failure');
+      if (mounted) {
+        setState(() {
+          _indexError = '$failure';
+          _indexLoading = false;
+        });
+      }
     }
   }
 
@@ -172,6 +200,7 @@ class _ModulesPageState extends State<ModulesPage>
       await _repository.prepareModule(
         indexed: entry.id,
         bundled: entry.bundled,
+        repository: _indexRepository,
       ),
     ),
   );
@@ -210,6 +239,7 @@ class _ModulesPageState extends State<ModulesPage>
           _repository,
           _store,
           entries,
+          repositoryUrl: _indexRepository,
           canContinue: () =>
               _store.profile.admin &&
               !_store.locked &&
@@ -341,9 +371,56 @@ class _ModulesPageState extends State<ModulesPage>
       ? (value) => _toggle(module, value)
       : null;
 
+  SourceModule _displayModule(SourceModule module) {
+    final edit = _store.moduleEdits[module.id];
+    if (edit == null) return module;
+    return SourceModule(
+      id: module.id,
+      name: (edit['name'] ?? '').isEmpty ? module.name : edit['name']!,
+      version: module.version,
+      description: edit['note'] ?? module.description,
+      api: module.api,
+      hosts: module.hosts,
+      dynamicHosts: module.dynamicHosts,
+      capabilities: module.capabilities,
+      adult: module.adult,
+      installed: module.installed,
+      previous: module.previous,
+      token: module.token,
+      error: module.error,
+      aliasId: edit['identifier'] ?? '',
+    );
+  }
+
+  Future<void> _editModule(SourceModule module) async {
+    final edit = _store.moduleEdits[module.id];
+    final values = await showDialog<_ModuleEditValues>(
+      context: context,
+      builder: (_) => _ModuleEditDialog(
+        name: edit?['name'] ?? module.name,
+        identifier: edit?['identifier'] ?? module.id,
+        note: edit?['note'] ?? module.description,
+        hasEdit: edit != null,
+      ),
+    );
+    if (values == null || !mounted) return;
+    if (values.reset) {
+      await _store.clearModuleEdit(module.id);
+    } else {
+      await _store.setModuleEdit(
+        module.id,
+        name: values.name,
+        identifier: values.identifier,
+        note: values.note,
+      );
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _details(SourceModule module) => showDialog<void>(
     context: context,
-    builder: (_) => _ModuleDialog(module: module, install: false),
+    builder: (_) =>
+        _ModuleDialog(module: _displayModule(module), install: false),
   );
 
   Future<void> _menu(SourceModule module, ModuleIndexEntry? update) =>
@@ -354,11 +431,17 @@ class _ModulesPageState extends State<ModulesPage>
           builder: (menu, _) {
             final enabled = _canInstall;
             return _ModuleMenu(
-              module: module,
+              module: _displayModule(module),
               update: update,
               enabled: _store.sourceEnabled(module.id),
               onToggle: _toggleFor(module),
               admin: _store.profile.admin,
+              onEdit: enabled
+                  ? () {
+                      Navigator.pop(menu);
+                      _editModule(module);
+                    }
+                  : null,
               onUpdate: update != null && enabled
                   ? () {
                       Navigator.pop(menu);
@@ -446,7 +529,7 @@ class _ModulesPageState extends State<ModulesPage>
     }
     Widget card(SourceModule module) => _InstalledCard(
       key: ValueKey(module.id),
-      module: module,
+      module: _displayModule(module),
       update: _updateFor(module, latest[module.id]),
       enabled: _store.sourceEnabled(module.id),
       onToggle: _toggleFor(module),
@@ -455,6 +538,7 @@ class _ModulesPageState extends State<ModulesPage>
       onDetails: AppScope.of(context).television
           ? () => _menu(module, _updateFor(module, latest[module.id]))
           : () => _details(module),
+      onEdit: enabled ? () => _editModule(module) : null,
       onUpdate: enabled ? () => _installIndexed(latest[module.id]!) : null,
       onUninstall: enabled ? () => _uninstall(module) : null,
     );
@@ -471,24 +555,20 @@ class _ModulesPageState extends State<ModulesPage>
       if (modules == null && _error == null)
         const _Loading()
       else if (modules != null && modules.isEmpty)
-        _Note(tr('还没有安装模块。站源以模块的形式提供，可以从在线仓库、内置或手动安装。'))
+        _Note(tr('还没有安装模块。站源以模块的形式提供，可以从在线仓库或手动安装。'))
       else if (modules != null)
         for (final module in modules) card(module),
     ]);
   }
 
-  Widget _catalogTab({required bool bundled}) {
+  Widget _catalogTab() {
     final enabled = _canInstall;
     final installed = {for (final module in _modules ?? const []) module.id};
     final missing = _missingSources(_store, _repository);
-    final warning = bundled ? '' : _index?.warning ?? '';
-    final listed = [
-      for (final entry in _index?.entries ?? const <ModuleIndexEntry>[])
-        if (entry.bundled == bundled) entry,
-    ];
+    final warning = _index?.warning ?? '';
     final entries =
         [
-          for (final entry in listed)
+          for (final entry in _index?.entries ?? const <ModuleIndexEntry>[])
             if (!installed.contains(entry.id)) entry,
         ]..sort(
           (a, b) => (missing.containsKey(a.id) ? 0 : 1).compareTo(
@@ -496,8 +576,48 @@ class _ModulesPageState extends State<ModulesPage>
           ),
         );
     return _list([
+      GroupCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                FormTextField(
+                  controller: _repositoryController,
+                  url: true,
+                  decoration: InputDecoration(
+                    labelText: tr('仓库地址'),
+                    hintText: 'https://…/index.json',
+                  ),
+                  onSubmitted: (_) => _indexLoading ? null : _loadIndex(),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: _indexLoading ? null : _loadIndex,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(_indexLoading ? tr('正在读取仓库') : tr('读取仓库')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       if (warning.isNotEmpty) _Note(warning),
-      if (!bundled && entries.isNotEmpty)
+      if (_indexError case final error?)
+        _Note(error)
+      else if (_indexLoading || _modules == null)
+        const _Loading()
+      else if (_index == null)
+        _Note(tr('输入仓库地址后，点击「读取仓库」获取模块列表。'))
+      else if (entries.isEmpty && installed.isNotEmpty)
+        _Note(tr('仓库里的模块都已安装。'))
+      else if (entries.isEmpty)
+        _Note(tr('仓库里还没有模块。'))
+      else
         SettingsCard(
           children: [
             SettingsTile(
@@ -509,21 +629,12 @@ class _ModulesPageState extends State<ModulesPage>
             ),
           ],
         ),
-      if (_indexError ?? _error case final error?)
-        _Note(error)
-      else if (_index == null || _modules == null)
-        const _Loading()
-      else if (listed.isEmpty && warning.isEmpty)
-        _Note(bundled ? tr('这个安装包没有内置模块。') : tr('仓库里还没有模块。'))
-      else if (entries.isEmpty && listed.isNotEmpty)
-        _Note(bundled ? tr('内置模块都已安装。') : tr('仓库里的模块都已安装。'))
-      else
-        for (final entry in entries)
-          _IndexCard(
-            entry: entry,
-            records: missing[entry.id],
-            onInstall: enabled ? () => _installIndexed(entry) : null,
-          ),
+      for (final entry in entries)
+        _IndexCard(
+          entry: entry,
+          records: missing[entry.id],
+          onInstall: enabled ? () => _installIndexed(entry) : null,
+        ),
     ]);
   }
 
@@ -565,7 +676,7 @@ class _ModulesPageState extends State<ModulesPage>
       ? BarButton(
           icon: Icons.refresh_rounded,
           tooltip: tr('刷新'),
-          onPressed: _index == null && _indexError == null ? null : _loadIndex,
+          onPressed: _indexLoading ? null : _loadIndex,
         )
       : null;
 
@@ -590,12 +701,7 @@ class _ModulesPageState extends State<ModulesPage>
       Expanded(
         child: TabBarView(
           controller: _tabs,
-          children: [
-            _installedTab(),
-            _catalogTab(bundled: false),
-            _catalogTab(bundled: true),
-            _manualTab(),
-          ],
+          children: [_installedTab(), _catalogTab(), _manualTab()],
         ),
       ),
     ],
@@ -603,8 +709,7 @@ class _ModulesPageState extends State<ModulesPage>
 
   Widget _content() => switch (_tabs.index) {
     0 => _installedTab(),
-    1 => _catalogTab(bundled: false),
-    2 => _catalogTab(bundled: true),
+    1 => _catalogTab(),
     _ => _manualTab(),
   };
 
@@ -926,6 +1031,7 @@ class _InstalledCard extends StatelessWidget {
     required this.admin,
     required this.revision,
     required this.onDetails,
+    required this.onEdit,
     required this.onUpdate,
     required this.onUninstall,
   });
@@ -936,6 +1042,7 @@ class _InstalledCard extends StatelessWidget {
   final bool admin;
   final int revision;
   final VoidCallback onDetails;
+  final VoidCallback? onEdit;
   final VoidCallback? onUpdate;
   final VoidCallback? onUninstall;
 
@@ -947,7 +1054,7 @@ class _InstalledCard extends StatelessWidget {
       name: module.name,
       adult: module.adult,
       version: module.version,
-      id: module.id,
+      id: module.displayId,
       body: [
         if (module.error.isNotEmpty)
           Text(module.error, style: TextStyle(color: colors.error))
@@ -981,6 +1088,15 @@ class _InstalledCard extends StatelessWidget {
       actions: television
           ? const []
           : [
+              FocusRing(
+                radius: 20,
+                child: IconButton.filledTonal(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: tr('编辑'),
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ),
               if (update != null) ...[
                 FocusRing(
                   radius: 20,
@@ -1104,7 +1220,7 @@ List<(String, String, int, bool, bool)> _moduleFacts(
       false,
       false,
     ),
-    (tr('标识'), module.id, 1, false, false),
+    (tr('标识'), module.displayId, 1, false, false),
     (tr('内容分级'), module.adult ? tr('限制级') : tr('非限制级'), 1, false, false),
     (
       tr('可访问的域名'),
@@ -1395,6 +1511,7 @@ class _ModuleMenu extends StatelessWidget {
     required this.enabled,
     required this.onToggle,
     required this.admin,
+    required this.onEdit,
     required this.onUpdate,
     required this.onUninstall,
   });
@@ -1403,6 +1520,7 @@ class _ModuleMenu extends StatelessWidget {
   final bool enabled;
   final ValueChanged<bool>? onToggle;
   final bool admin;
+  final VoidCallback? onEdit;
   final VoidCallback? onUpdate;
   final VoidCallback? onUninstall;
 
@@ -1426,6 +1544,15 @@ class _ModuleMenu extends StatelessWidget {
         ],
       ),
       actions: [
+        if (onEdit != null)
+          FocusRing(
+            radius: 20,
+            child: FilledButton.tonalIcon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(tr('编辑')),
+            ),
+          ),
         if (sourceAccountAvailable(module.id))
           SourceAccountButton(
             source: module.id,
@@ -1463,6 +1590,150 @@ class _ModuleMenu extends StatelessWidget {
             label: Text(enabled ? tr('禁用') : tr('启用')),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _ModuleEditValues {
+  const _ModuleEditValues({
+    required this.name,
+    required this.identifier,
+    required this.note,
+  }) : reset = false;
+  const _ModuleEditValues.reset()
+    : reset = true,
+      name = '',
+      identifier = '',
+      note = '';
+  final String name;
+  final String identifier;
+  final String note;
+  final bool reset;
+}
+
+class _ModuleEditDialog extends StatefulWidget {
+  const _ModuleEditDialog({
+    required this.name,
+    required this.identifier,
+    required this.note,
+    required this.hasEdit,
+  });
+  final String name;
+  final String identifier;
+  final String note;
+  final bool hasEdit;
+
+  @override
+  State<_ModuleEditDialog> createState() => _ModuleEditDialogState();
+}
+
+class _ModuleEditDialogState extends State<_ModuleEditDialog> {
+  late final _name = TextEditingController(text: widget.name);
+  late final _identifier = TextEditingController(text: widget.identifier);
+  late final _note = TextEditingController(text: widget.note);
+  String? _nameError;
+  String? _identifierError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _identifier.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final identifier = _identifier.text.trim();
+    setState(() {
+      _nameError = name.isEmpty ? tr('名称不能为空') : null;
+      _identifierError = identifier.isEmpty ? tr('标识不能为空') : null;
+    });
+    if (_nameError != null || _identifierError != null) return;
+    Navigator.pop(
+      context,
+      _ModuleEditValues(
+        name: name,
+        identifier: identifier,
+        note: _note.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(fontSize: 13);
+    return AlertDialog(
+      title: Text(tr('编辑模块')),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(tr('名称'), style: labelStyle),
+                  FormTextField(
+                    controller: _name,
+                    autofocus: true,
+                    decoration: InputDecoration(errorText: _nameError),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(tr('标识'), style: labelStyle),
+                  FormTextField(
+                    controller: _identifier,
+                    url: true,
+                    decoration: InputDecoration(errorText: _identifierError),
+                  ),
+                  Text(
+                    tr('仅用于已安装列表显示'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Text(tr('备注'), style: labelStyle),
+                  FormTextField(
+                    controller: _note,
+                    multiline: true,
+                    decoration: const InputDecoration(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (widget.hasEdit)
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, const _ModuleEditValues.reset()),
+            child: Text(tr('恢复默认')),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(onPressed: _submit, child: Text(tr('保存'))),
       ],
     );
   }

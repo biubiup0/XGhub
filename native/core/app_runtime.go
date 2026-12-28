@@ -104,6 +104,7 @@ type nativeInput struct {
 	Device          string                  `json:"device"`
 	File            string                  `json:"file"`
 	URL             string                  `json:"url"`
+	Repository      string                  `json:"repository"`
 	Token           string                  `json:"token"`
 	Incognito       string                  `json:"incognito"`
 	Clear           bool                    `json:"clear"`
@@ -185,15 +186,15 @@ type nativeEngine struct {
 	catalogFlushTimer     *time.Timer
 	searchCacheMu         sync.RWMutex
 	searchCache           map[string]nativeSearchEntry
-	covers              *nativeCoverCache
-	stream              *nativeStreamServer
-	cast                nativeCast
-	playbacks           map[string]nativePlaybackChoice
-	playbackMu          sync.Mutex
-	playbackSequence    int64
-	playbackCancel      context.CancelFunc
-	sourceCatalogMu     sync.Mutex
-	sourceCatalogs      map[string]chan struct{}
+	covers                *nativeCoverCache
+	stream                *nativeStreamServer
+	cast                  nativeCast
+	playbacks             map[string]nativePlaybackChoice
+	playbackMu            sync.Mutex
+	playbackSequence      int64
+	playbackCancel        context.CancelFunc
+	sourceCatalogMu       sync.Mutex
+	sourceCatalogs        map[string]chan struct{}
 }
 
 var nativeState struct {
@@ -461,9 +462,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 		items, err := engine.modules()
 		return map[string]any{"items": items}, err
 	case "moduleIndex":
-		return engine.moduleStore(ctx)
+		return engine.moduleStoreFromAddress(ctx, input.Repository)
 	case "prepareModule":
-		return engine.prepareModule(ctx, input.File, input.URL, input.Source, input.Bundled)
+		return engine.prepareModule(ctx, input.File, input.URL, input.Source, input.Bundled, input.Repository)
 	case "installModule":
 		return engine.installModule(input.Token)
 	case "uninstallModule":

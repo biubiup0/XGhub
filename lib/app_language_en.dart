@@ -1390,4 +1390,22 @@ const englishTexts = <String, String>{
   '顶栏': 'Top bar',
   '渐变磨砂': 'Frosted gradient',
   '备份顶栏设置无效': 'Invalid top bar settings in backup',
+  '编辑模块': 'Edit module',
+  '名称': 'Name',
+  '备注': 'Note',
+  '仓库地址': 'Repository address',
+  '读取仓库': 'Load repository',
+  '正在读取仓库': 'Loading repository',
+  '请输入仓库地址': 'Enter a repository address',
+  '输入仓库地址后，点击「读取仓库」获取模块列表。':
+      'Enter a repository address, then tap "Load repository" to fetch the module list.',
+  '仅用于已安装列表显示': 'Used only for display in the installed list',
+  '名称不能为空': 'Name is required',
+  '标识不能为空': 'Identifier is required',
+
+  '头像': 'Avatar',
+  '修改头像': 'Change avatar',
+  '使用默认头像': 'Use default avatar',
+  '头像修改失败：{0}': 'Failed to change avatar: {0}',
+  'GitHub 项目主页': 'GitHub project',
 };

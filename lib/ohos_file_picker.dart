@@ -10,3 +10,10 @@ Future<String?> pickOhosZipFile() {
   }
   return _channel.invokeMethod<String>('pickZip');
 }
+
+Future<String?> pickOhosImageFile() {
+  if (Platform.operatingSystem != 'ohos') {
+    throw UnsupportedError('OHOS image picker is only available on HarmonyOS');
+  }
+  return _channel.invokeMethod<String>('pickImage');
+}

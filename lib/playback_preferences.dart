@@ -136,7 +136,6 @@ class PlaybackPreferences {
     this.showNetworkSpeed = true,
     this.autoHideControls = true,
     this.hideSystemBars = true,
-    this.portraitStyleForWide = false,
     this.directPlay = false,
     this.autoPictureInPicture = false,
     this.backgroundPlayback = false,
@@ -176,7 +175,6 @@ class PlaybackPreferences {
   final bool showNetworkSpeed;
   final bool autoHideControls;
   final bool hideSystemBars;
-  final bool portraitStyleForWide;
   final bool directPlay;
   final bool autoPictureInPicture;
   final bool backgroundPlayback;
@@ -215,7 +213,6 @@ class PlaybackPreferences {
     bool? showNetworkSpeed,
     bool? autoHideControls,
     bool? hideSystemBars,
-    bool? portraitStyleForWide,
     bool? directPlay,
     bool? autoPictureInPicture,
     bool? backgroundPlayback,
@@ -251,7 +248,6 @@ class PlaybackPreferences {
     showNetworkSpeed: showNetworkSpeed ?? this.showNetworkSpeed,
     autoHideControls: autoHideControls ?? this.autoHideControls,
     hideSystemBars: hideSystemBars ?? this.hideSystemBars,
-    portraitStyleForWide: portraitStyleForWide ?? this.portraitStyleForWide,
     directPlay: directPlay ?? this.directPlay,
     autoPictureInPicture: autoPictureInPicture ?? this.autoPictureInPicture,
     backgroundPlayback: backgroundPlayback ?? this.backgroundPlayback,
@@ -290,7 +286,6 @@ class PlaybackPreferences {
     'showNetworkSpeed': showNetworkSpeed,
     'autoHideControls': autoHideControls,
     'hideSystemBars': hideSystemBars,
-    'portraitStyleForWide': portraitStyleForWide,
     'directPlay': directPlay,
     'autoPictureInPicture': autoPictureInPicture,
     'backgroundPlayback': backgroundPlayback,
@@ -367,7 +362,6 @@ class PlaybackPreferences {
       showNetworkSpeed: value['showNetworkSpeed'] as bool? ?? true,
       autoHideControls: value['autoHideControls'] as bool? ?? true,
       hideSystemBars: value['hideSystemBars'] as bool? ?? true,
-      portraitStyleForWide: value['portraitStyleForWide'] as bool? ?? false,
       directPlay: value['directPlay'] as bool? ?? false,
       autoPictureInPicture: value['autoPictureInPicture'] as bool? ?? false,
       backgroundPlayback: value['backgroundPlayback'] as bool? ?? false,

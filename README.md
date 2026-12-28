@@ -44,7 +44,8 @@
 - 音量等于 0 时右半屏滑动无反应：平台通道用 `invokeMethod<double>` 接收，系统返回整数 0 时 Dart 类型转换抛错被吞掉；改用 `invokeMethod<num>` 再转 double，音量 0→8 实测通过。
 - 返回首页后重新播放会从本集开头：已核对 `_startAt`/`PlaybackSession.play` 传的是 watch position；OHOS 视频控制器在 surface 初始化的 `widListener` 里执行 `seek(Duration.zero)` 把进度清零。本地新增 `packages/media_kit_video_ohos`（OHOS fork）并把该 seek 改为保留 `player.state.position`。真机复现请求 53.875s，播放 6.5s 后到 57.916s 并正常播完。
 - 清理全屏顶部网速与隐藏播控后的底部细进度黄线，并从设置移除对应开关；外观副标题改「显示继续观看」、删「底栏显示历史」；底栏历史改为搜索 Tab，移除首页右上角搜索按钮。
-- 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅、底栏显示历史等选项。
+- 非全屏视频支持横向滑动快进快退；删除播放设置「横屏视频竖屏看」；用户编辑支持修改/移除头像；模块在线仓库改为手动输入地址并移除「内置」Tab、不默认加载在线资源；已安装模块支持编辑名称/标识/备注，名称同步到发现页左上角与「全部站源」；设置底部新增 GitHub 项目主页跳转。
+- 外观设置精简：固定 HGhub 暖金色强调色，去掉主题色色板、顶栏/底栏设置卡，以及关于 / 数据 / 网络等旧分组；保留主题模式、纯黑、界面与语言、发现页横幅等选项。
 
 ### 发现页封面
 
@@ -87,6 +88,27 @@ hdc shell aa start -a EntryAbility -b com.guoapp.app
 
 > 鸿蒙上的“选择本地文件”使用系统 DocumentViewPicker 选择 .zip 并复制到应用缓存后安装。  
 > 第三方模块需要可访问相应站点；请在遵守当地法律和站点条款的前提下使用。
+
+
+### 模块在线仓库地址
+
+XGhub 不再内置在线模块列表，也不会默认加载在线资源。进入「我的 → 模块 → 在线仓库」，粘贴以下地址并点击「读取仓库」：
+
+```
+https://raw.githubusercontent.com/guoapp-modules/index/main/index.json
+```
+
+备用地址（主地址不可用时依次尝试）：
+
+- `https://cdn.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://fastly.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://testingcf.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://gh-proxy.org/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://gh-proxy.com/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://edgeone.gh-proxy.org/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://ghfast.top/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+
+仓库条目来自第三方站源，请自行确认信任后再安装。
 
 ## 构建
 

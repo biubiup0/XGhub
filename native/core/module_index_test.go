@@ -117,3 +117,31 @@ func TestModuleIndexMirrorsMatchFilePatterns(t *testing.T) {
 		t.Fatalf("index mirrors (%d) != file mirrors (%d)", len(moduleIndexAddresses), len(moduleFileAddresses))
 	}
 }
+
+func TestModuleStoreFromAddressDoesNotUseDefaultMirrors(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		hits.Add(1)
+		_, _ = writer.Write([]byte(`{"format": 1, "modules": []}`))
+	}))
+	t.Cleanup(server.Close)
+	addresses := moduleIndexAddresses
+	moduleIndexAddresses = []string{server.URL + "/index.json"}
+	t.Cleanup(func() { moduleIndexAddresses = addresses })
+	engine := &nativeEngine{downloader: &Downloader{cfg: Config{dataDir: t.TempDir()}, client: server.Client()}, cacheDirectory: t.TempDir()}
+	ctx := context.Background()
+	store, err := engine.moduleStoreFromAddress(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items, _ := store["items"].([]moduleIndexEntry); len(items) != 0 || hits.Load() != 0 {
+		t.Fatalf("empty address must not load default mirrors: %+v, hits=%d", items, hits.Load())
+	}
+	store, err = engine.moduleStoreFromAddress(ctx, server.URL+"/custom.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items, _ := store["items"].([]moduleIndexEntry); len(items) != 0 || hits.Load() != 1 {
+		t.Fatalf("custom address store = %+v, hits=%d", items, hits.Load())
+	}
+}

@@ -500,6 +500,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                   session: _session,
                   enabled: widget.fullscreen && !locked,
                   levelsEnabled: !locked,
+                  seekEnabled: !locked,
                   levels: _session.store.playbackPreferences.swipeLevels,
                   episodes: _session.store.playbackPreferences.swipeEpisodes,
                   child: LayoutBuilder(

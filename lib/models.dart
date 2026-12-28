@@ -11,7 +11,7 @@ bool validSourceId(String id) => _sourceIdPattern.hasMatch(id);
 class SourceSite {
   const SourceSite(
     this.id,
-    this.name,
+    String name,
     this.description, {
     this.group = '',
     this.groupLabel = '',
@@ -28,7 +28,7 @@ class SourceSite {
     this.seasons = false,
     this.adult = false,
     this.vipPrompt = true,
-  });
+  }) : _name = name;
   factory SourceSite.fromJson(Map<String, dynamic> json) => SourceSite(
     json['id'] as String? ?? '',
     json['name'] as String? ?? '',
@@ -38,11 +38,12 @@ class SourceSite {
     entryLabel: json['entryName'] as String? ?? '',
     available: json['available'] == true,
     pagedSearch: json['search'] == true,
-    searchCategories: List.unmodifiable([
-      for (final raw in json['searchCategories'] as List? ?? const [])
-        if (raw is Map)
-          CatalogCategory.fromJson(_jsonMap(raw)),
-    ].where((item) => item.id.isNotEmpty && item.name.isNotEmpty)),
+    searchCategories: List.unmodifiable(
+      [
+        for (final raw in json['searchCategories'] as List? ?? const [])
+          if (raw is Map) CatalogCategory.fromJson(_jsonMap(raw)),
+      ].where((item) => item.id.isNotEmpty && item.name.isNotEmpty),
+    ),
     searchSuggestions: json['suggestions'] == true,
     recommends: json['recommendations'] == true,
     danmaku: json['danmaku'] == true,
@@ -54,7 +55,8 @@ class SourceSite {
     vipPrompt: json['vipPrompt'] != false,
   );
   final String id;
-  final String name;
+  final String _name;
+  String get name => _displayNames[id] ?? _name;
   final String description;
   final String group;
   final String groupLabel;
@@ -76,12 +78,17 @@ class SourceSite {
   String get groupName => groupLabel.isEmpty ? name : groupLabel;
   String get entryName => entryLabel.isEmpty ? name : entryLabel;
 
+  static Map<String, String> _displayNames = const {};
   static List<SourceSite> _installed = const [];
   static List<String> _order = const [];
   static List<SourceSite> _all = const [];
   static List<SourceSite> _available = const [];
   static Map<String, SourceSite> _byId = const {};
   static Set<String> _availableIds = const {};
+
+  static void setDisplayNames(Map<String, String> names) {
+    _displayNames = Map.unmodifiable(names);
+  }
 
   static void install(Iterable<SourceSite> sites) {
     _installed = List.unmodifiable(sites.where((site) => site.id.isNotEmpty));

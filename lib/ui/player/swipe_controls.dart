@@ -20,6 +20,7 @@ class SwipeControls extends StatefulWidget {
     super.key,
     required this.session,
     this.enabled = true,
+    this.seekEnabled,
     this.levelsEnabled,
     this.levels = false,
     this.episodes = false,
@@ -27,6 +28,9 @@ class SwipeControls extends StatefulWidget {
   });
   final PlaybackSession session;
   final bool enabled;
+
+  /// Horizontal seek gestures; defaults to [enabled].
+  final bool? seekEnabled;
 
   /// Vertical brightness/volume gestures; defaults to [enabled].
   final bool? levelsEnabled;
@@ -51,8 +55,10 @@ class _SwipeControlsState extends State<SwipeControls> {
   @override
   void didUpdateWidget(SwipeControls oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled) {
+    if (!(widget.seekEnabled ?? widget.enabled)) {
       _seekCancel();
+    }
+    if (!widget.enabled) {
       _episodeCancel();
     }
     if (!(widget.levels && (widget.levelsEnabled ?? widget.enabled))) {
@@ -172,12 +178,10 @@ class _SwipeControlsState extends State<SwipeControls> {
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.ohos;
-    final seek = widget.enabled && supported;
+    final seek = supported && (widget.seekEnabled ?? widget.enabled);
     final levels =
-        supported &&
-        widget.levels &&
-        (widget.levelsEnabled ?? widget.enabled);
-    final episodes = seek && !levels && widget.episodes;
+        supported && widget.levels && (widget.levelsEnabled ?? widget.enabled);
+    final episodes = widget.enabled && supported && !levels && widget.episodes;
     final episodeLabel = _episodeLabel();
     final level = _level;
     final value = _value;

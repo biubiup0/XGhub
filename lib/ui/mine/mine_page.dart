@@ -16,6 +16,7 @@ import '../history/history_page.dart';
 import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../settings/settings_page.dart';
+import '../users/profile_avatar.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/frosted_header.dart';
 import '../widgets/focus_ring.dart';
@@ -465,18 +466,10 @@ class _UserCard extends StatelessWidget {
             child: Row(
               spacing: 14,
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: ShapeDecoration(
-                    color: colors.primary,
-                    shape: smoothShape(AppRadius.item),
-                  ),
-                  child: Icon(
-                    Icons.person_rounded,
-                    size: 26,
-                    color: colors.onPrimary,
-                  ),
+                ProfileAvatar(
+                  name: profile.name,
+                  avatar: profile.avatar,
+                  size: 48,
                 ),
                 Expanded(
                   child: Column(

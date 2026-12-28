@@ -244,6 +244,7 @@ class LocalStore extends ChangeNotifier {
       files.read(_usersFile),
     ]);
     _settings = loaded[0] as Map<String, Object?>;
+    _applyModuleDisplayNames();
     final users = loaded[1];
     SourceSite.arrange(sourceOrder);
     try {
@@ -750,6 +751,21 @@ class LocalStore extends ChangeNotifier {
   }
 
   bool get televisionKeyboard => _backupFlag('televisionKeyboard');
+  String get moduleRepositoryUrl =>
+      (_settings['moduleRepositoryUrl'] as String? ?? '').trim();
+  Map<String, Map<String, String>> get moduleEdits {
+    final raw = _settings['moduleEdits'];
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (entry.value is Map)
+          '${entry.key}': {
+            for (final value in (entry.value as Map).entries)
+              '${value.key}': '${value.value ?? ''}',
+          },
+    };
+  }
+
   bool get historyTab => _backupFlag('historyTab');
   bool get exploreBanner => _backupFlag('exploreBanner');
   bool get pureBlack => _backupFlag('pureBlack');
@@ -897,9 +913,18 @@ class LocalStore extends ChangeNotifier {
     });
   }
 
+  void _applyModuleDisplayNames() {
+    SourceSite.setDisplayNames({
+      for (final entry in moduleEdits.entries)
+        if ((entry.value['name'] ?? '').isNotEmpty)
+          entry.key: entry.value['name']!,
+    });
+  }
+
   Future<void> _saveSettings(Map<String, Object?> settings) async {
     await _write(_settingsFile, settings);
     _settings = settings;
+    _applyModuleDisplayNames();
     SourceSite.arrange(sourceOrder);
     _notify();
   }
@@ -1120,6 +1145,21 @@ class LocalStore extends ChangeNotifier {
   Future<void> setTelevisionKeyboard(bool value) =>
       _setting('televisionKeyboard', value);
   Future<void> setHistoryTab(bool value) => _setting('historyTab', value);
+  Future<void> setModuleRepositoryUrl(String value) =>
+      _setting('moduleRepositoryUrl', value.trim());
+  Future<void> setModuleEdit(
+    String id, {
+    required String name,
+    required String identifier,
+    required String note,
+  }) => _setting('moduleEdits', {
+    ...moduleEdits,
+    id: {'name': name, 'identifier': identifier, 'note': note},
+  });
+  Future<void> clearModuleEdit(String id) => _setting('moduleEdits', {
+    for (final entry in moduleEdits.entries)
+      if (entry.key != id) entry.key: entry.value,
+  });
   Future<void> setExploreBanner(bool value) => _setting('exploreBanner', value);
   Future<void> setPureBlack(bool value) => _setting('pureBlack', value);
   Future<void> setDockPreferences(DockPreferences value) =>
@@ -1757,6 +1797,7 @@ class LocalStore extends ChangeNotifier {
     required bool download,
     bool browse = true,
     String? pin,
+    String? avatar,
   }) => _queue(() async {
     _requireAdmin();
     final old = _profiles.where((profile) => profile.id == id).firstOrNull;
@@ -1794,6 +1835,7 @@ class LocalStore extends ChangeNotifier {
       browse: targetId == 'default' ? true : browse,
       salt: salt,
       pinHash: hash,
+      avatar: avatar ?? old?.avatar ?? '',
     );
     final profiles =
         [

@@ -461,15 +461,12 @@ class _PlaybackPageState extends State<PlaybackPage> {
       final size = MediaQuery.sizeOf(context);
       return switch (form) {
         FormFactor.phone when _padFullscreen.value => _padPage(context, mini),
-        FormFactor.phone
-            when _wideVideo &&
-                !widget.store.playbackPreferences.portraitStyleForWide =>
-          LandscapePlayerPage(
-            store: widget.store,
-            handle: widget.handle,
-            onFullscreen: () => _padFullscreen.value = true,
-            onMiniWindow: mini,
-          ),
+        FormFactor.phone when _wideVideo => LandscapePlayerPage(
+          store: widget.store,
+          handle: widget.handle,
+          onFullscreen: () => _padFullscreen.value = true,
+          onMiniWindow: mini,
+        ),
         FormFactor.phone => PortraitPlayerPage(
           store: widget.store,
           handle: widget.handle,
@@ -490,19 +487,13 @@ class _PlaybackPageState extends State<PlaybackPage> {
         FormFactor.television => TelevisionPlayerPage(handle: widget.handle),
       };
     }
-    final portraitStyle = widget.store.playbackPreferences.portraitStyleForWide;
     return switch (form) {
       FormFactor.pad || FormFactor.window => _padPage(context, mini),
-      FormFactor.phone
-          when _wideVideo &&
-              !(portraitStyle &&
-                  MediaQuery.orientationOf(context) == Orientation.portrait) =>
-        LandscapePlayerPage(
-          store: widget.store,
-          handle: widget.handle,
-          followSensor: !portraitStyle,
-          onMiniWindow: mini,
-        ),
+      FormFactor.phone when _wideVideo => LandscapePlayerPage(
+        store: widget.store,
+        handle: widget.handle,
+        onMiniWindow: mini,
+      ),
       FormFactor.phone => PortraitPlayerPage(
         store: widget.store,
         handle: widget.handle,
@@ -527,8 +518,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
         onMiniWindow: mini,
       );
     }
-    final portraitStyle = widget.store.playbackPreferences.portraitStyleForWide;
-    return _wideVideo && !portraitStyle
+    return _wideVideo
         ? LandscapePlayerPage(
             store: widget.store,
             handle: widget.handle,

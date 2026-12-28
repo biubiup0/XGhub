@@ -24,6 +24,11 @@ Future<void> checkModuleUpdatesAtStartup(
   if (_checked || _checking || !allowed()) return;
   _checking = true;
   final epoch = store.profileEpoch;
+  final repositoryUrl = store.moduleRepositoryUrl;
+  if (repositoryUrl.isEmpty) {
+    _checked = true;
+    return;
+  }
   final repository = AppScope.of(context).repository;
   final preferences = ModuleUpdatePreferences(store.preferences);
   final List<ModuleUpdate> updates;
@@ -35,7 +40,7 @@ Future<void> checkModuleUpdatesAtStartup(
     }
     updates = availableModuleUpdates(
       installed,
-      (await repository.moduleIndex()).entries,
+      (await repository.moduleIndex(repository: repositoryUrl)).entries,
       preferences.ignored,
     );
     _checked = true;
@@ -112,6 +117,7 @@ Future<void> checkModuleUpdatesAtStartup(
         [for (final update in updates) update.latest],
         enable: false,
         verb: tr('更新'),
+        repositoryUrl: repositoryUrl,
         canContinue: () =>
             store.profile.admin && !store.locked && store.profileEpoch == epoch,
       );

@@ -185,6 +185,25 @@ func (engine *nativeEngine) moduleIndex(ctx context.Context) ([]moduleIndexEntry
 	return nil, 0, fmt.Errorf("读取模块索引失败：%s", strings.Join(nonEmpty, "；"))
 }
 
+// moduleStoreFromAddress loads an explicitly configured repository index. It
+// never falls back to the built-in mirrors, so the module page cannot show
+// online resources until the user enters a repository address.
+func (engine *nativeEngine) moduleStoreFromAddress(ctx context.Context, address string) (map[string]any, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return map[string]any{"items": []moduleIndexEntry{}}, nil
+	}
+	raw, err := engine.fetchModuleResource(ctx, address, moduleIndexBytes)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := parseModuleIndex(raw)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": entries}, nil
+}
+
 func (engine *nativeEngine) moduleStore(ctx context.Context) (map[string]any, error) {
 	entries, _, err := engine.moduleIndex(ctx)
 	bundled := bundledIndexEntries()
@@ -199,7 +218,7 @@ func (engine *nativeEngine) moduleStore(ctx context.Context) (map[string]any, er
 	return result, nil
 }
 
-func (engine *nativeEngine) indexedModulePackage(ctx context.Context, id string, bundled bool) ([]byte, error) {
+func (engine *nativeEngine) indexedModulePackage(ctx context.Context, id string, bundled bool, repository ...string) ([]byte, error) {
 	if bundled {
 		modules, _ := readBundledModules()
 		if modules[id].raw == nil {
@@ -207,7 +226,18 @@ func (engine *nativeEngine) indexedModulePackage(ctx context.Context, id string,
 		}
 		return zipModuleFiles(modules[id].raw, modules[id].code)
 	}
-	entries, mirror, err := engine.moduleIndex(ctx)
+	var entries []moduleIndexEntry
+	var mirror int
+	var err error
+	if len(repository) > 0 && strings.TrimSpace(repository[0]) != "" {
+		raw, fetchErr := engine.fetchModuleResource(ctx, strings.TrimSpace(repository[0]), moduleIndexBytes)
+		if fetchErr != nil {
+			return nil, fetchErr
+		}
+		entries, err = parseModuleIndex(raw)
+	} else {
+		entries, mirror, err = engine.moduleIndex(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}

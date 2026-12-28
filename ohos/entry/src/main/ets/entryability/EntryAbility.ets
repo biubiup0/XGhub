@@ -39,11 +39,15 @@ export default class EntryAbility extends FlutterAbility {
     );
     this.filePickerChannel.setMethodCallHandler({
       onMethodCall: (call: MethodCall, result: MethodResult): void => {
-        if (call.method !== 'pickZip') {
-          result.notImplemented();
+        if (call.method === 'pickZip') {
+          this.pickZip(result);
           return;
         }
-        this.pickZip(result);
+        if (call.method === 'pickImage') {
+          this.pickImage(result);
+          return;
+        }
+        result.notImplemented();
       },
     });
     this.deviceChannel = new MethodChannel(
@@ -79,6 +83,41 @@ export default class EntryAbility extends FlutterAbility {
     } catch (error) {
       const failure = error as BusinessError;
       console.error(`XGhub: pick zip failed: ${failure.code} ${failure.message}`);
+      result.error('pick_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async pickImage(result: MethodResult): Promise<void> {
+    try {
+      const options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = 1;
+      options.fileSuffixFilters = ['图片|.jpg,.jpeg,.png,.webp,.bmp'];
+      const documentPicker = new picker.DocumentViewPicker(this.context);
+      const uris = await documentPicker.select(options);
+      if (uris.length === 0) {
+        result.success(null);
+        return;
+      }
+      let extension = '.img';
+      const plain = uris[0].split('?')[0];
+      const dot = plain.lastIndexOf('.');
+      if (dot >= 0) {
+        const raw = plain.substring(dot + 1).toLowerCase();
+        if (raw === 'jpg' || raw === 'jpeg' || raw === 'png' || raw === 'webp' || raw === 'bmp') {
+          extension = `.${raw}`;
+        }
+      }
+      const destination = `${this.context.cacheDir}/xghub-avatar-upload${extension}`;
+      const source = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
+      try {
+        fileIo.copyFileSync(source.fd, destination, 0);
+      } finally {
+        fileIo.closeSync(source);
+      }
+      result.success(destination);
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: pick image failed: ${failure.code} ${failure.message}`);
       result.error('pick_failed', failure.message ?? String(error), null);
     }
   }

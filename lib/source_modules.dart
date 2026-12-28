@@ -48,6 +48,7 @@ class SourceModule {
     this.previous = '',
     this.token = '',
     this.error = '',
+    this.aliasId = '',
   });
   factory SourceModule.fromJson(Map<String, dynamic> json) => SourceModule(
     id: json['id'] as String? ?? '',
@@ -69,6 +70,7 @@ class SourceModule {
     previous: json['previous'] as String? ?? '',
     token: json['token'] as String? ?? '',
     error: json['error'] as String? ?? '',
+    aliasId: json['aliasId'] as String? ?? '',
   );
   final String id;
   final String name;
@@ -83,6 +85,9 @@ class SourceModule {
   final String previous;
   final String token;
   final String error;
+  final String aliasId;
+
+  String get displayId => aliasId.isEmpty ? id : aliasId;
 }
 
 String describeDynamicHostPolicy(SourceModule module) {

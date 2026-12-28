@@ -1,14 +1,21 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../app_language.dart';
 import '../../local_profiles.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../ohos_file_picker.dart';
 import '../app_scope.dart';
 import '../settings/settings_rows.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
+import 'profile_avatar.dart';
 
 class UserEditor extends StatefulWidget {
   const UserEditor({super.key, required this.store, this.profile});
@@ -30,6 +37,7 @@ class _UserEditorState extends State<UserEditor> {
   };
   late var _download = widget.profile?.download ?? true;
   late var _browse = widget.profile?.browse ?? true;
+  late var _avatar = widget.profile?.avatar ?? '';
   var _clearPin = false;
   var _busy = false;
   String? _error;
@@ -79,8 +87,36 @@ class _UserEditorState extends State<UserEditor> {
           : _pin.text.isEmpty
           ? null
           : _pin.text,
+      avatar: _avatar,
     );
   });
+
+  Future<void> _pickAvatar() async {
+    try {
+      final String? source;
+      if (Platform.operatingSystem == 'ohos') {
+        source = await pickOhosImageFile();
+      } else {
+        source = (await FilePicker.pickFile(type: FileType.image))?.path;
+      }
+      if (source == null || source.isEmpty) return;
+      final support = await getApplicationSupportDirectory();
+      final directory = Directory(p.join(support.path, 'avatars'));
+      await directory.create(recursive: true);
+      final ext = p.extension(source).toLowerCase();
+      final target = p.join(
+        directory.path,
+        'avatar-${DateTime.now().microsecondsSinceEpoch}'
+        '${ext.length > 1 && ext.length < 9 ? ext : '.img'}',
+      );
+      final copied = await File(source).copy(target);
+      if (mounted) setState(() => _avatar = copied.path);
+    } catch (failure) {
+      if (mounted) {
+        setState(() => _error = tr('头像修改失败：{0}', [failure]));
+      }
+    }
+  }
 
   Future<void> _delete() async {
     final profile = _profile!;
@@ -156,6 +192,45 @@ class _UserEditorState extends State<UserEditor> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 20,
                 children: [
+                  Row(
+                    spacing: 16,
+                    children: [
+                      ProfileAvatar(
+                        name: _name.text,
+                        avatar: _avatar,
+                        size: 72,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton.tonalIcon(
+                                  onPressed: _busy ? null : _pickAvatar,
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(tr('修改头像')),
+                                ),
+                                if (_avatar.isNotEmpty)
+                                  TextButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => setState(() => _avatar = ''),
+                                    child: Text(tr('使用默认头像')),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   _Field(
                     label: tr('用户名'),
                     controller: _name,

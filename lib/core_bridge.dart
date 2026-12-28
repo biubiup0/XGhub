@@ -61,7 +61,9 @@ DynamicLibrary _openNativeLibrary() {
   if (Platform.isIOS || Platform.isMacOS) {
     return DynamicLibrary.process();
   }
-  throw UnsupportedError(tr('当前支持 Android、HarmonyOS、iOS、Windows、macOS 和 Linux'));
+  throw UnsupportedError(
+    tr('当前支持 Android、HarmonyOS、iOS、Windows、macOS 和 Linux'),
+  );
 }
 
 _NativeSymbols _resolveNativeSymbols() {
@@ -276,13 +278,14 @@ abstract class AppRepository {
   }) async => [CatalogCategory.all];
   bool get supportsSourceManagement => false;
   Future<List<SourceModule>> modules() async => const [];
-  Future<ModuleStore> moduleIndex() async =>
+  Future<ModuleStore> moduleIndex({String repository = ''}) async =>
       throw AppFailure(tr('当前环境不支持模块商店'));
   Future<SourceModule> prepareModule({
     String file = '',
     String url = '',
     String indexed = '',
     bool bundled = false,
+    String repository = '',
   }) async => throw AppFailure(tr('当前环境不支持安装模块'));
   Future<String> installModule(String token) async =>
       throw AppFailure(tr('当前环境不支持安装模块'));
@@ -1104,19 +1107,20 @@ class NativeRepository extends AppRepository {
         input['incognito'] = access!.locked ? 'off' : access!.incognitoBrowse;
       }
       final body = jsonEncode(input);
-      final response = await (nativeRequest ?? _NativeWorkers.request)(body).timeout(
-        Duration(
-          seconds: action == 'moveDownloads' || action == 'deleteAllData'
-              ? 620
-              : action == 'cacheDownloadDanmaku'
-              ? 130
-              : action == 'danmaku'
-              ? 15
-              : action == 'preload'
-              ? 20
-              : 70,
-        ),
-      );
+      final response = await (nativeRequest ?? _NativeWorkers.request)(body)
+          .timeout(
+            Duration(
+              seconds: action == 'moveDownloads' || action == 'deleteAllData'
+                  ? 620
+                  : action == 'cacheDownloadDanmaku'
+                  ? 130
+                  : action == 'danmaku'
+                  ? 15
+                  : action == 'preload'
+                  ? 20
+                  : 70,
+            ),
+          );
       if (response['ok'] != true) {
         throw AppFailure.fromNative(response);
       }
@@ -1187,9 +1191,12 @@ class NativeRepository extends AppRepository {
   }
 
   @override
-  Future<ModuleStore> moduleIndex() async {
+  Future<ModuleStore> moduleIndex({String repository = ''}) async {
     _adminPermission();
-    final result = await _call({'action': 'moduleIndex'});
+    final result = await _call({
+      'action': 'moduleIndex',
+      'repository': repository,
+    });
     return ModuleStore([
       for (final row in result['items'] as List? ?? const [])
         ModuleIndexEntry.fromJson(Map<String, dynamic>.from(row as Map)),
@@ -1202,6 +1209,7 @@ class NativeRepository extends AppRepository {
     String url = '',
     String indexed = '',
     bool bundled = false,
+    String repository = '',
   }) async {
     _adminPermission();
     return SourceModule.fromJson(
@@ -1211,6 +1219,7 @@ class NativeRepository extends AppRepository {
         'url': url,
         'source': indexed,
         'bundled': bundled,
+        'repository': repository,
       }),
     );
   }

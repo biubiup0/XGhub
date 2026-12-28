@@ -1,5 +1,25 @@
 # XGhub 独立模块包
 
+
+## 在线仓库地址
+
+XGhub 的「模块 → 在线仓库」需要手动输入索引地址；应用不再内置或默认加载在线资源。请在「在线仓库」页粘贴：
+
+```
+https://raw.githubusercontent.com/guoapp-modules/index/main/index.json
+```
+
+主地址不可用时，可依次尝试：
+
+- `https://cdn.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://fastly.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://testingcf.jsdelivr.net/gh/guoapp-modules/index@main/index.json`
+- `https://gh-proxy.org/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://gh-proxy.com/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://edgeone.gh-proxy.org/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+- `https://ghfast.top/https://raw.githubusercontent.com/guoapp-modules/index/main/index.json`
+
+
 这里的每个 ZIP 都是一个**单独的站源模块**，由 `manifest.json` 和 `main.js` 组成，可单独下载安装。不要把多个 ZIP 合并成一个 ZIP，也不要直接安装全部压缩包。
 
 安装方法（XGhub 2.0.7 鸿蒙版）：

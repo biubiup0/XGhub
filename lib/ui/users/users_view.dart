@@ -9,6 +9,7 @@ import '../settings/settings_sections.dart';
 import '../theme/motion.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
+import 'profile_avatar.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'password_dialog.dart';
 import 'user_editor.dart';
@@ -158,6 +159,11 @@ class ProfileTile extends StatelessWidget {
       builder: (focusNode) => ListTile(
         focusNode: focusNode,
         minTileHeight: 68,
+        leading: ProfileAvatar(
+          name: profile.name,
+          avatar: profile.avatar,
+          size: 44,
+        ),
         contentPadding: EdgeInsets.fromLTRB(
           20,
           4,

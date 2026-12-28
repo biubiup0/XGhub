@@ -50,6 +50,7 @@ Future<({int succeeded, int failed, String message})> installIndexedModules(
   List<ModuleIndexEntry> entries, {
   bool enable = true,
   String? verb,
+  String repositoryUrl = '',
   bool Function()? canContinue,
 }) async {
   final failures = <String>[];
@@ -64,6 +65,7 @@ Future<({int succeeded, int failed, String message})> installIndexedModules(
         await repository.prepareModule(
           indexed: entry.id,
           bundled: entry.bundled,
+          repository: repositoryUrl,
         ),
         enable: enable,
       );
@@ -93,6 +95,8 @@ Future<void> offerRestoredModules(
   final epoch = store.profileEpoch;
   final repository = AppScope.of(context).repository;
   final messenger = ScaffoldMessenger.of(context);
+  final repositoryUrl = store.moduleRepositoryUrl;
+  if (repositoryUrl.isEmpty) return;
   final List<ModuleIndexEntry> entries;
   final List<String> unknown;
   try {
@@ -100,7 +104,9 @@ Future<void> offerRestoredModules(
       for (final module in await repository.modules()) module.id,
     };
     final latest = <String, ModuleIndexEntry>{};
-    for (final entry in (await repository.moduleIndex()).entries) {
+    for (final entry in (await repository.moduleIndex(
+      repository: repositoryUrl,
+    )).entries) {
       final current = latest[entry.id];
       if (current == null ||
           isNewerModuleVersion(entry.version, current.version)) {
@@ -155,6 +161,7 @@ Future<void> offerRestoredModules(
     store,
     entries,
     enable: false,
+    repositoryUrl: repositoryUrl,
     canContinue: () =>
         store.profile.admin && !store.locked && store.profileEpoch == epoch,
   );

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_language.dart';
 import '../../local_store.dart';
@@ -25,6 +26,21 @@ Future<void> openSettings(BuildContext context, LocalStore store) =>
     ).push<void>(MaterialPageRoute(builder: (_) => SettingsPage(store: store)));
 
 typedef _Subpage = ({String title, WidgetBuilder body});
+
+const _githubUrl = 'https://github.com/biubiup0/XGhub';
+
+Future<void> _openGitHub(BuildContext context) async {
+  final opened = await launchUrl(
+    Uri.parse(_githubUrl),
+    mode: LaunchMode.externalApplication,
+  ).catchError((_) => false);
+  if (opened) return;
+  await Clipboard.setData(const ClipboardData(text: _githubUrl));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(tr('无法打开浏览器，链接已复制'))));
+}
 
 void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   context,
@@ -229,6 +245,17 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: _summary(group),
                       onTap: () => _openGroup(group),
                     ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            GroupCard(
+              children: [
+                SettingsTile(
+                  icon: Icons.code_rounded,
+                  title: tr('GitHub 项目主页'),
+                  subtitle: _githubUrl.replaceFirst('https://', ''),
+                  onTap: () => _openGitHub(context),
+                ),
               ],
             ),
           ],
