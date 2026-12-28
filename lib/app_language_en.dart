@@ -1431,4 +1431,8 @@ const englishTexts = <String, String>{
   '{0} 条': '{0} results',
   '底栏透明度': 'Bottom bar opacity',
   '0 为完全透明，100 为不透明': '0 is fully transparent, 100 is opaque',
+  '在全部站源中搜索 - 点击搜索图标可切换搜索范围':
+      'Search all sources - tap the search icon to change search scope',
+  '在 {0} 中搜索 - 点击搜索图标可切换搜索范围':
+      'Search {0} - tap the search icon to change search scope',
 };

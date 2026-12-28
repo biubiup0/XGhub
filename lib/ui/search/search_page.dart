@@ -263,8 +263,8 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     final field = SearchField(
       hint: _scope == _SearchScope.all
-          ? tr('在全部站源中搜索')
-          : tr('在 {0} 中搜索', [widget.source.name]),
+          ? tr('在全部站源中搜索 - 点击搜索图标可切换搜索范围')
+          : tr('在 {0} 中搜索 - 点击搜索图标可切换搜索范围', [widget.source.name]),
       controller: _controller,
       focusNode: _focus,
       autofocus: widget.query.isEmpty,
