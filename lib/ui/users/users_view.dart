@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_language.dart';
+import '../../biometric_auth.dart';
 import '../../local_profiles.dart';
 import '../../local_store.dart';
 import '../../models.dart';
@@ -38,10 +39,44 @@ Future<void> switchToProfile(
     await saveSetting(context, () => store.switchProfile(profile.id));
     return;
   }
+  final biometric = profile.admin
+      ? await BiometricAuth.support()
+      : BiometricSupport.none;
+  if (!context.mounted) return;
+  final label = biometric.face
+      ? biometric.fingerprint
+            ? tr('人脸/指纹验证')
+            : tr('人脸识别')
+      : biometric.fingerprint
+      ? tr('指纹验证')
+      : null;
   await showPasswordDialog(
     context,
     title: tr('登录 {0}', [profile.name]),
+    helper: biometric.available ? tr('输入管理员密码，或使用人脸/指纹验证') : null,
     onSubmit: (pin) => store.switchProfile(profile.id, pin: pin),
+    onBiometric: biometric.available
+        ? () async {
+            final outcome = await BiometricAuth.authenticate(
+              title: tr('验证管理员身份'),
+            );
+            if (outcome == BiometricAuthOutcome.success) {
+              await store.switchProfile(profile.id, biometricVerified: true);
+              return;
+            }
+            if (outcome == BiometricAuthOutcome.canceled) {
+              throw StateError(tr('已取消验证'));
+            }
+            if (outcome == BiometricAuthOutcome.unavailable) {
+              throw StateError(tr('设备不支持人脸或指纹验证'));
+            }
+            throw StateError(tr('人脸或指纹验证未通过'));
+          }
+        : null,
+    biometricLabel: label,
+    biometricIcon: biometric.face && !biometric.fingerprint
+        ? Icons.face_rounded
+        : Icons.fingerprint_rounded,
   );
 }
 

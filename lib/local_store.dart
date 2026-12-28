@@ -1669,10 +1669,22 @@ class LocalStore extends ChangeNotifier {
     'forceLogin': ?forceLogin,
   });
 
-  Future<void> switchProfile(String id, {String pin = ''}) => _queue(() async {
+  Future<void> switchProfile(
+    String id, {
+    String pin = '',
+    bool biometricVerified = false,
+  }) => _queue(() async {
     if (_configurationError != null) throw StateError(_configurationError!);
     final target = _profiles.firstWhere((profile) => profile.id == id);
-    await _checkPin(target, pin);
+    if (biometricVerified) {
+      if (!target.admin || !target.protected) {
+        throw StateError(tr('该用户不支持生物识别验证'));
+      }
+      _failures = 0;
+      _retryAfter = DateTime(2000);
+    } else {
+      await _checkPin(target, pin);
+    }
     await _saveUsers(_profiles, id, _forceLogin);
     _current = id;
     _locked = false;

@@ -20,6 +20,8 @@ import 'catalog_updates.dart';
 import 'download_collections.dart';
 import 'resource_settings.dart';
 import 'diary_service.dart';
+import 'drama_series.dart';
+import 'search_ranking.dart';
 import 'app_update.dart';
 import 'source_account.dart';
 import 'slider_captcha_solver.dart';
@@ -399,6 +401,7 @@ class NativeRepository extends AppRepository {
   static final _coverPaths = <String, String>{};
   static final _memoryCovers = <String, Uint8List>{};
   static final _coverInflight = <String, Future<CoverAsset>>{};
+  static final _coverFallbackLookups = <String, Future<List<Drama>>>{};
   NativeRepository({this.background = false, this.nativeRequest});
   final bool background;
   @visibleForTesting
@@ -1438,13 +1441,89 @@ class NativeRepository extends AppRepository {
   @override
   Future<CoverAsset> cover(Drama drama, {bool force = false}) {
     final key = '${drama.id}\u0000${drama.cover}';
-    if (force) return _loadCover(drama, key, force: true);
+    if (force) return _loadCoverWithFallback(drama, key, force: true);
     final pending = _coverInflight[key];
     if (pending != null) return pending;
-    final future = _loadCover(drama, key);
+    final future = _loadCoverWithFallback(drama, key);
     _coverInflight[key] = future;
     future.whenComplete(() => _coverInflight.remove(key)).ignore();
     return future;
+  }
+
+  Future<CoverAsset> _loadCoverWithFallback(
+    Drama drama,
+    String key, {
+    bool force = false,
+  }) async {
+    try {
+      return await _loadCover(drama, key, force: force);
+    } catch (error, stack) {
+      final lookupKey = '${drama.source}\u0000${drama.title}';
+      late final Future<List<Drama>> lookup;
+      lookup = _coverFallbackLookups[lookupKey] ??= _findCoverMatches(drama);
+      List<Drama> candidates;
+      try {
+        candidates = await lookup;
+      } catch (_) {
+        candidates = const [];
+      }
+      for (final candidate in candidates.take(4)) {
+        try {
+          final candidateKey = '${candidate.id}\u0000${candidate.cover}';
+          final asset = await _loadCover(candidate, candidateKey, force: true);
+          if (asset.bytes case final bytes?) {
+            _rememberMemoryCover(key, bytes);
+          } else if (asset.path case final path?) {
+            _rememberCover(key, path);
+          }
+          return asset;
+        } catch (_) {}
+      }
+      // Keep a completed lookup briefly so several cards for the same title do
+      // not all send the same catalog search at once. A fresh lookup is allowed
+      // after a few minutes for transient network failures.
+      if (_coverFallbackLookups[lookupKey] == lookup) {
+        Timer(const Duration(minutes: 3), () {
+          if (identical(_coverFallbackLookups[lookupKey], lookup)) {
+            _coverFallbackLookups.remove(lookupKey);
+          }
+        });
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
+  Future<List<Drama>> _findCoverMatches(Drama drama) async {
+    final targetKey = groupDramaSeries([drama]).single.key;
+    final sources = <String>[drama.source];
+    for (final site in SourceSite.values) {
+      if (!sources.contains(site.id)) sources.add(site.id);
+    }
+    final matches = <Drama>[];
+    final seen = <String>{};
+    for (final source in sources) {
+      if (access != null && !access!.allowsSource(source)) continue;
+      try {
+        final page = await catalog(source, query: drama.title);
+        for (final group in groupDramaSeries(page.items)) {
+          if (group.key != targetKey) continue;
+          for (final member in group.members) {
+            final identity = '${member.source}:${member.id}';
+            if (member.source == drama.source && member.id == drama.id) {
+              continue;
+            }
+            if (seen.add(identity)) matches.add(member);
+          }
+        }
+      } catch (_) {}
+    }
+    matches.sort(
+      (a, b) => searchTitleScore(
+        b.title,
+        drama.title,
+      ).compareTo(searchTitleScore(a.title, drama.title)),
+    );
+    return matches;
   }
 
   Future<CoverAsset> _loadCover(

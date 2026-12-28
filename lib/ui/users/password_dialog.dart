@@ -13,11 +13,20 @@ Future<bool> showPasswordDialog(
   required String title,
   String? helper,
   required Future<void> Function(String pin) onSubmit,
+  Future<void> Function()? onBiometric,
+  String? biometricLabel,
+  IconData? biometricIcon,
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          _PasswordDialog(title: title, helper: helper, onSubmit: onSubmit),
+      builder: (_) => _PasswordDialog(
+        title: title,
+        helper: helper,
+        onSubmit: onSubmit,
+        onBiometric: onBiometric,
+        biometricLabel: biometricLabel,
+        biometricIcon: biometricIcon,
+      ),
     ) ??
     false;
 
@@ -26,10 +35,16 @@ class _PasswordDialog extends StatefulWidget {
     required this.title,
     required this.helper,
     required this.onSubmit,
+    this.onBiometric,
+    this.biometricLabel,
+    this.biometricIcon,
   });
   final String title;
   final String? helper;
   final Future<void> Function(String pin) onSubmit;
+  final Future<void> Function()? onBiometric;
+  final String? biometricLabel;
+  final IconData? biometricIcon;
 
   @override
   State<_PasswordDialog> createState() => _PasswordDialogState();
@@ -72,6 +87,26 @@ class _PasswordDialogState extends State<_PasswordDialog>
     }
   }
 
+  Future<void> _submitBiometric() async {
+    if (_busy || widget.onBiometric == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onBiometric!();
+      if (mounted) Navigator.pop(context, true);
+    } catch (failure) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = failure is StateError ? failure.message : '$failure';
+        });
+        if (!Motion.reduced(context)) _shake.forward(from: 0);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
@@ -102,6 +137,18 @@ class _PasswordDialogState extends State<_PasswordDialog>
       ),
     ),
     actions: [
+      if (widget.onBiometric != null)
+        FocusRing(
+          radius: 20,
+          child: TextButton.icon(
+            onPressed: _busy ? null : _submitBiometric,
+            icon: Icon(
+              widget.biometricIcon ?? Icons.fingerprint_rounded,
+              size: 18,
+            ),
+            label: Text(widget.biometricLabel ?? tr('人脸/指纹验证')),
+          ),
+        ),
       FocusRing(
         radius: 20,
         child: TextButton(

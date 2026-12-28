@@ -6,6 +6,8 @@ import Want from '@ohos.app.ability.Want';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { audio } from '@kit.AudioKit';
+import { userAuth } from '@kit.UserAuthenticationKit';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { display, window } from '@kit.ArkUI';
 
 export default class EntryAbility extends FlutterAbility {
@@ -139,8 +141,87 @@ export default class EntryAbility extends FlutterAbility {
       case 'setVolume':
         this.setVolume(call, result);
         break;
+      case 'biometricSupport':
+        this.getBiometricSupport(result);
+        break;
+      case 'biometricAuthenticate':
+        this.authenticateBiometric(call, result);
+        break;
       default:
         result.notImplemented();
+    }
+  }
+
+  private availableBiometricTypes(): userAuth.UserAuthType[] {
+    const available: userAuth.UserAuthType[] = [];
+    const candidates: userAuth.UserAuthType[] = [
+      userAuth.UserAuthType.FINGERPRINT,
+      userAuth.UserAuthType.FACE,
+    ];
+    for (const authType of candidates) {
+      try {
+        userAuth.getAvailableStatus(authType, userAuth.AuthTrustLevel.ATL2);
+        available.push(authType);
+      } catch (_) {
+        // Not supported, not enrolled, or permission unavailable: fall back to PIN.
+      }
+    }
+    return available;
+  }
+
+  private getBiometricSupport(result: MethodResult): void {
+    const types = this.availableBiometricTypes();
+    result.success({
+      'face': types.indexOf(userAuth.UserAuthType.FACE) >= 0,
+      'fingerprint': types.indexOf(userAuth.UserAuthType.FINGERPRINT) >= 0,
+    });
+  }
+
+  private async authenticateBiometric(call: MethodCall, result: MethodResult): Promise<void> {
+    const requestedTitle = call.argument('title') as string | undefined;
+    const title = requestedTitle && requestedTitle.trim().length > 0
+      ? requestedTitle.trim()
+      : '验证管理员身份';
+    const types = this.availableBiometricTypes();
+    if (types.length === 0) {
+      result.success({'authenticated': false, 'unavailable': true});
+      return;
+    }
+    let settled = false;
+    try {
+      const challenge = (await cryptoFramework.createRandom().generateRandom(32)).data;
+      const authParam: userAuth.AuthParam = {
+        challenge: challenge,
+        // The system auth widget accepts only one biometric type at a time.
+        authType: [types[0]],
+        authTrustLevel: userAuth.AuthTrustLevel.ATL2,
+      };
+      const widgetParam: userAuth.WidgetParam = {'title': title};
+      const instance = userAuth.getUserAuthInstance(authParam, widgetParam);
+      instance.on('result', {
+        onResult: (outcome: userAuth.UserAuthResult): void => {
+          if (settled) return;
+          settled = true;
+          if (outcome.result === userAuth.UserAuthResultCode.SUCCESS) {
+            result.success({'authenticated': true});
+            return;
+          }
+          result.success({
+            'authenticated': false,
+            'canceled': outcome.result === userAuth.UserAuthResultCode.CANCELED,
+            'unavailable':
+              outcome.result === userAuth.UserAuthResultCode.NOT_ENROLLED,
+          });
+        },
+      });
+      instance.start();
+    } catch (error) {
+      if (!settled) {
+        settled = true;
+        result.success({'authenticated': false, 'unavailable': true});
+      }
+      const failure = error as BusinessError;
+      console.error(`XGhub: biometric auth failed: ${failure.code} ${failure.message}`);
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -227,6 +228,9 @@ class _CoverImageState extends State<CoverImage>
   bool _retryQueued = false;
   bool _cacheRecovered = false;
   CoverAsset? _failedAsset;
+  Timer? _autoRetryTimer;
+  bool _autoRetryScheduled = false;
+  int _autoRetryCount = 0;
 
   @override
   void initState() {
@@ -265,6 +269,10 @@ class _CoverImageState extends State<CoverImage>
         oldWidget.drama.cover != widget.drama.cover) {
       _failed = _retryOnFailure = _cacheRecovered = false;
       _failedAsset = null;
+      _autoRetryTimer?.cancel();
+      _autoRetryTimer = null;
+      _autoRetryScheduled = false;
+      _autoRetryCount = 0;
       _revision = widget.repository.catalogUpdates.coverRevision(
         widget.drama.id,
       );
@@ -312,6 +320,8 @@ class _CoverImageState extends State<CoverImage>
   @override
   void dispose() {
     _request?.cancel();
+    _autoRetryTimer?.cancel();
+    _autoRetryTimer = null;
     _resetFade();
     widget.repository.catalogUpdates.removeDramaListener(
       widget.drama.id,
@@ -366,7 +376,26 @@ class _CoverImageState extends State<CoverImage>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  void _scheduleAutoRetry(CoverAsset? asset) {
+    if (!widget.retryable || _autoRetryScheduled || _autoRetryCount >= 2) {
+      return;
+    }
+    _autoRetryScheduled = true;
+    final delay = Duration(milliseconds: 700 + _autoRetryCount * 900);
+    _autoRetryCount++;
+    _autoRetryTimer?.cancel();
+    _autoRetryTimer = Timer(delay, () {
+      _autoRetryTimer = null;
+      _autoRetryScheduled = false;
+      if (!mounted || !_failed) return;
+      _retry(asset);
+    });
+  }
+
   Future<void> _retry(CoverAsset? asset) async {
+    _autoRetryTimer?.cancel();
+    _autoRetryTimer = null;
+    _autoRetryScheduled = false;
     if (asset?.path case final filePath?) {
       await ResizeImage.resizeIfNeeded(
         widget.decodeWidth,
@@ -409,6 +438,7 @@ class _CoverImageState extends State<CoverImage>
     _failedAsset = asset;
     if (_retryOnFailure) _queueRetry();
     if (!widget.retryable) return widget.placeholder;
+    _scheduleAutoRetry(asset);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -416,7 +446,10 @@ class _CoverImageState extends State<CoverImage>
         Center(
           child: IconButton(
             tooltip: tr('重试海报'),
-            onPressed: () => _retry(asset),
+            onPressed: () {
+              _autoRetryCount = 0;
+              _retry(asset);
+            },
             icon: Icon(
               Icons.refresh_rounded,
               color: Theme.of(context).colorScheme.onSurfaceVariant,

@@ -23,6 +23,22 @@ import 'portrait_player_page.dart';
 import 'television_player_page.dart';
 import 'window_fullscreen.dart';
 
+class _PlaybackPreparing extends StatelessWidget {
+  const _PlaybackPreparing();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Colors.black,
+    body: Center(
+      child: SizedBox(
+        width: 38,
+        height: 38,
+        child: CircularProgressIndicator(strokeWidth: 3),
+      ),
+    ),
+  );
+}
+
 class PlaybackPage extends StatefulWidget {
   const PlaybackPage({super.key, required this.store, required this.handle});
   final LocalStore store;
@@ -45,6 +61,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
   bool _locked = false;
   bool _forceDispose = false;
   bool _televisionCached = false;
+  bool _startupLoaded = false;
   BackgroundPlaybackController? _backgroundPlayback;
   Player? _bound;
   final _playbackStreams = <StreamSubscription<Object>>[];
@@ -64,6 +81,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
     _session.setForeground(
       playerVisible(WidgetsBinding.instance.lifecycleState),
     );
+    _startupLoaded = _session.ready || _session.error != null;
     _session.addListener(_changed);
     widget.store.addListener(_sync);
     _padFullscreen.addListener(_padFullscreenChanged);
@@ -139,10 +157,12 @@ class _PlaybackPageState extends State<PlaybackPage> {
     _sync();
     final wide = _measure();
     final audio = _session.audio;
-    if (wide != _wideVideo || audio != _audio) {
+    final loaded = _session.ready || _session.error != null;
+    if (wide != _wideVideo || audio != _audio || loaded != _startupLoaded) {
       setState(() {
         _wideVideo = wide;
         _audio = audio;
+        _startupLoaded = loaded;
       });
     }
     if (_session.locked != _locked) {
@@ -403,6 +423,9 @@ class _PlaybackPageState extends State<PlaybackPage> {
         ? _pip.systemWindowActive
         : _pip.shown || _pip.leaving && live.size != _media?.size;
     if (!shown || _media == null) _media = live;
+    if (!_startupLoaded && _session.loading && !shown) {
+      return const _PlaybackPreparing();
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
