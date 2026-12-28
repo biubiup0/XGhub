@@ -469,6 +469,17 @@ class SettingsSection extends StatelessWidget {
                     )
                   : null,
             ),
+            SwitchTile(
+              title: tr('智能模糊'),
+              subtitle: tr('非限制级站源不显示模糊按钮，仅限制级站源显示'),
+              value: store.blurCoversButton && store.smartBlurCovers,
+              onChanged: store.blurCoversButton
+                  ? (value) => saveSetting(
+                      context,
+                      () => store.setSmartBlurCovers(value),
+                    )
+                  : null,
+            ),
             ValueTile<String>(
               title: tr('开屏自动模糊'),
               subtitle: store.blurCoversButton ? null : tr('需先开启封面模糊按钮'),

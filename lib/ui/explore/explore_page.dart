@@ -241,7 +241,8 @@ class ExplorePageState extends State<ExplorePage> {
           onSwitchSource: (anchor) => pickSource(anchor, widget.store),
           onSearchSubmitted: (query) => _searchSubmitted(source, query),
           leading: [
-            if (widget.store.blurCoversButton)
+            if (widget.store.blurCoversButton &&
+                (!widget.store.smartBlurCovers || source.adult))
               if (CoverBlurScope.of(context) case final blur?)
                 BarButton(
                   appearance: BarAppearance.plain,
