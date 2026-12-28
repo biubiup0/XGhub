@@ -494,13 +494,13 @@ func (d *Downloader) loadModules() {
 
 func (d *Downloader) moduleRoot() string { return filepath.Join(d.cfg.dataDir, moduleDirectory) }
 
-func (d *Downloader) reloadModuleLocked(id string) {
+func (d *Downloader) reloadModuleLocked(id string) error {
 	if _, err := os.Stat(filepath.Join(d.moduleRoot(), id)); err != nil {
 		if loadedModules.ids[id] {
 			Unregister(id)
 			delete(loadedModules.ids, id)
 		}
-		return
+		return nil
 	}
 	module, err := readModule(filepath.Join(d.moduleRoot(), id))
 	if err == nil && module.manifest.ID != id {
@@ -511,9 +511,10 @@ func (d *Downloader) reloadModuleLocked(id string) {
 	}
 	if err != nil {
 		d.recordModuleFailure(id, err)
-		return
+		return err
 	}
 	d.replaceModuleLocked(module)
+	return nil
 }
 
 func (d *Downloader) replaceModuleLocked(module *jsModule) {

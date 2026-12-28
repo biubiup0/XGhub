@@ -1410,4 +1410,13 @@ const englishTexts = <String, String>{
   'GitHub 项目主页': 'GitHub project',
   '资源原始文本': 'Original resource text',
   '备注：{0}': 'Remark: {0}',
+  '代码编辑': 'Edit code',
+  '直接编辑模块的 main.js 底层文本，保存时会检查语法并重新加载模块。':
+      'Edit the underlying main.js source. Syntax is checked and the module is reloaded when saved.',
+  '编辑 main.js 代码': 'Edit main.js code',
+  '直接编辑模块的 main.js。保存时会检查语法并立即重新加载模块。':
+      'Edit the module main.js directly. Saving checks syntax and reloads the module immediately.',
+  '无法读取代码：{0}': 'Could not read code: {0}',
+  '代码已保存并重新加载': 'Code saved and module reloaded',
+  '先进入应用': 'Continue to app',
 };

@@ -154,3 +154,44 @@ func TestPrepareModulePreservesConcurrentStagedTokens(t *testing.T) {
 		t.Fatalf("second token failed: %v", err)
 	}
 }
+
+func TestModuleSourceReadAndSave(t *testing.T) {
+	example := filepath.Join("..", "module_example", "jsexample")
+	manifest, err := os.ReadFile(filepath.Join(example, moduleManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := os.ReadFile(filepath.Join(example, moduleEntry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := &nativeEngine{downloader: &Downloader{cfg: Config{dataDir: t.TempDir()}}, cacheDirectory: t.TempDir()}
+	ctx := context.Background()
+	t.Cleanup(func() { _, _ = engine.uninstallModule("jsexample") })
+	info, err := engine.prepareModule(ctx, testModulePackage(t, "jsexample/", map[string]string{moduleManifest: string(manifest), moduleEntry: string(code)}), "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.installModule(info.Token); err != nil {
+		t.Fatal(err)
+	}
+	original, err := engine.moduleSource("jsexample")
+	if err != nil || original["code"] != string(code) {
+		t.Fatalf("moduleSource = %v, %v", original["code"], err)
+	}
+	edited := string(code) + "\n// module source edit test\n"
+	if _, err := engine.saveModuleSource("jsexample", edited); err != nil {
+		t.Fatal(err)
+	}
+	got, err := engine.moduleSource("jsexample")
+	if err != nil || got["code"] != edited {
+		t.Fatalf("saved code = %v, %v", got["code"], err)
+	}
+	if _, err := engine.saveModuleSource("jsexample", "this is not javascript {"); err == nil {
+		t.Fatal("invalid code was accepted")
+	}
+	after, err := engine.moduleSource("jsexample")
+	if err != nil || after["code"] != edited {
+		t.Fatalf("invalid save replaced code: %v, %v", after["code"], err)
+	}
+}

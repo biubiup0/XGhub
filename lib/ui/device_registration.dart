@@ -133,10 +133,17 @@ class _RegistrationDialogState extends State<_RegistrationDialog> {
                   ),
                 ],
               )
-: Text(tr('{0}', [error])),
+            : Text(tr('{0}', [error])),
         actions: error == null
             ? null
             : [
+                FocusRing(
+                  radius: 20,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(tr('先进入应用')),
+                  ),
+                ),
                 FocusRing(
                   radius: 20,
                   child: FilledButton(

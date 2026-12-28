@@ -291,6 +291,10 @@ abstract class AppRepository {
       throw AppFailure(tr('当前环境不支持安装模块'));
   Future<void> uninstallModule(String id) async =>
       throw AppFailure(tr('当前环境不支持卸载模块'));
+  Future<String> moduleSource(String id) async =>
+      throw AppFailure(tr('当前环境不支持编辑模块代码'));
+  Future<void> saveModuleSource(String id, String code) async =>
+      throw AppFailure(tr('当前环境不支持编辑模块代码'));
   Future<bool> updateBundledModules() async => false;
   Map<String, int> missingSourceDownloads() => const {};
   Future<List<String>> suggestions(String source, String query) async =>
@@ -1236,6 +1240,24 @@ class NativeRepository extends AppRepository {
   Future<void> uninstallModule(String id) async {
     _adminPermission();
     final result = await _call({'action': 'uninstallModule', 'source': id});
+    _installSources(result['sources']);
+  }
+
+  @override
+  Future<String> moduleSource(String id) async {
+    _adminPermission();
+    final result = await _call({'action': 'moduleSource', 'source': id});
+    return result['code'] as String? ?? '';
+  }
+
+  @override
+  Future<void> saveModuleSource(String id, String code) async {
+    _adminPermission();
+    final result = await _call({
+      'action': 'saveModuleSource',
+      'source': id,
+      'code': code,
+    });
     _installSources(result['sources']);
   }
 

@@ -18,6 +18,7 @@ import '../app_scope.dart';
 import '../settings/settings_rows.dart';
 import 'lan_transfer_dialog.dart';
 import 'module_install.dart';
+import 'module_code_editor.dart';
 import '../settings/source_account_view.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
@@ -389,7 +390,6 @@ class _ModulesPageState extends State<ModulesPage>
       token: module.token,
       error: module.error,
       aliasId: edit['identifier'] ?? '',
-      remark: edit['remark'] ?? '',
     );
   }
 
@@ -401,8 +401,8 @@ class _ModulesPageState extends State<ModulesPage>
         name: edit?['name'] ?? module.name,
         identifier: edit?['identifier'] ?? module.id,
         note: edit?['note'] ?? module.description,
-        remark: edit?['remark'] ?? '',
         hasEdit: edit != null,
+        onEditCode: () => _editModuleCode(module),
       ),
     );
     if (values == null || !mounted) return;
@@ -414,7 +414,6 @@ class _ModulesPageState extends State<ModulesPage>
         name: values.name,
         identifier: values.identifier,
         note: values.note,
-        remark: values.remark,
       );
     }
     if (mounted) setState(() {});
@@ -425,6 +424,15 @@ class _ModulesPageState extends State<ModulesPage>
     builder: (_) =>
         _ModuleDialog(module: _displayModule(module), install: false),
   );
+
+  Future<void> _editModuleCode(SourceModule module) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ModuleCodeEditorPage(store: _store, module: module),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
 
   Future<void> _menu(SourceModule module, ModuleIndexEntry? update) =>
       showDialog<void>(
@@ -1063,7 +1071,6 @@ class _InstalledCard extends StatelessWidget {
           Text(module.error, style: TextStyle(color: colors.error))
         else ...[
           if (module.description.isNotEmpty) Text(module.description),
-          if (module.remark.isNotEmpty) Text(tr('备注：{0}', [module.remark])),
           if (update case final update?)
             Text(
               tr('可更新到 {0}', [update.version]),
@@ -1317,7 +1324,6 @@ class _ModuleDetails extends StatelessWidget {
             television
                 ? _FoldedText(module.description, maxLines: 3)
                 : Text(module.description),
-          if (module.remark.isNotEmpty) Text(tr('备注：{0}', [module.remark])),
           if (television)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -1605,18 +1611,15 @@ class _ModuleEditValues {
     required this.name,
     required this.identifier,
     required this.note,
-    required this.remark,
   }) : reset = false;
   const _ModuleEditValues.reset()
     : reset = true,
       name = '',
       identifier = '',
-      note = '',
-      remark = '';
+      note = '';
   final String name;
   final String identifier;
   final String note;
-  final String remark;
   final bool reset;
 }
 
@@ -1625,14 +1628,14 @@ class _ModuleEditDialog extends StatefulWidget {
     required this.name,
     required this.identifier,
     required this.note,
-    required this.remark,
     required this.hasEdit,
+    required this.onEditCode,
   });
   final String name;
   final String identifier;
   final String note;
-  final String remark;
   final bool hasEdit;
+  final VoidCallback onEditCode;
 
   @override
   State<_ModuleEditDialog> createState() => _ModuleEditDialogState();
@@ -1642,7 +1645,6 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
   late final _name = TextEditingController(text: widget.name);
   late final _identifier = TextEditingController(text: widget.identifier);
   late final _note = TextEditingController(text: widget.note);
-  late final _remark = TextEditingController(text: widget.remark);
   String? _nameError;
   String? _identifierError;
 
@@ -1651,7 +1653,6 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
     _name.dispose();
     _identifier.dispose();
     _note.dispose();
-    _remark.dispose();
     super.dispose();
   }
 
@@ -1669,7 +1670,6 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
         name: name,
         identifier: identifier,
         note: _note.text.trim(),
-        remark: _remark.text.trim(),
       ),
     );
   }
@@ -1723,7 +1723,7 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  Text(tr('资源原始文本'), style: labelStyle),
+                  Text(tr('备注'), style: labelStyle),
                   FormTextField(
                     controller: _note,
                     multiline: true,
@@ -1732,14 +1732,20 @@ class _ModuleEditDialogState extends State<_ModuleEditDialog> {
                 ],
               ),
               Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 6,
                 children: [
-                  Text(tr('备注'), style: labelStyle),
-                  FormTextField(
-                    controller: _remark,
-                    multiline: true,
-                    decoration: const InputDecoration(),
+                  Text(tr('代码编辑'), style: labelStyle),
+                  Text(
+                    tr('直接编辑模块的 main.js 底层文本，保存时会检查语法并重新加载模块。'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: widget.onEditCode,
+                    icon: const Icon(Icons.code_rounded),
+                    label: Text(tr('编辑 main.js 代码')),
                   ),
                 ],
               ),
