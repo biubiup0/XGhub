@@ -20,12 +20,16 @@ class SwipeControls extends StatefulWidget {
     super.key,
     required this.session,
     this.enabled = true,
+    this.levelsEnabled,
     this.levels = false,
     this.episodes = false,
     required this.child,
   });
   final PlaybackSession session;
   final bool enabled;
+
+  /// Vertical brightness/volume gestures; defaults to [enabled].
+  final bool? levelsEnabled;
   final bool levels;
   final bool episodes;
   final Widget child;
@@ -47,10 +51,13 @@ class _SwipeControlsState extends State<SwipeControls> {
   @override
   void didUpdateWidget(SwipeControls oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.enabled) return;
-    _seekCancel();
-    _levelEnd();
-    _episodeCancel();
+    if (!widget.enabled) {
+      _seekCancel();
+      _episodeCancel();
+    }
+    if (!(widget.levels && (widget.levelsEnabled ?? widget.enabled))) {
+      _levelEnd();
+    }
   }
 
   int get _duration => _session.player.state.duration.inMilliseconds;
@@ -99,7 +106,9 @@ class _SwipeControlsState extends State<SwipeControls> {
         ? AppDevice.brightness()
         : AppDevice.volume());
     if (!mounted || _level != level || _value != null) return;
-    if (value == null) return setState(() => _level = null);
+    if (value == null) {
+      return setState(() => _level = null);
+    }
     _apply(value + _pending);
   }
 
@@ -159,12 +168,15 @@ class _SwipeControlsState extends State<SwipeControls> {
 
   @override
   Widget build(BuildContext context) {
-    final seek =
-        widget.enabled &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.ohos);
-    final levels = seek && widget.levels;
+    final supported =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.ohos;
+    final seek = widget.enabled && supported;
+    final levels =
+        supported &&
+        widget.levels &&
+        (widget.levelsEnabled ?? widget.enabled);
     final episodes = seek && !levels && widget.episodes;
     final episodeLabel = _episodeLabel();
     final level = _level;

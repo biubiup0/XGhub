@@ -551,6 +551,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
         SwipeControls(
           session: session,
           enabled: full && !locked,
+          levelsEnabled: !locked,
           levels: session.store.playbackPreferences.swipeLevels,
           episodes: session.store.playbackPreferences.swipeEpisodes,
           child: LayoutBuilder(

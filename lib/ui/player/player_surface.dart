@@ -499,6 +499,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                 child: SwipeControls(
                   session: _session,
                   enabled: widget.fullscreen && !locked,
+                  levelsEnabled: !locked,
                   levels: _session.store.playbackPreferences.swipeLevels,
                   episodes: _session.store.playbackPreferences.swipeEpisodes,
                   child: LayoutBuilder(
