@@ -444,10 +444,8 @@ class _PlaybackPageState extends State<PlaybackPage> {
         ? _pip.systemWindowActive
         : _pip.shown || _pip.leaving && live.size != _media?.size;
     if (!shown || _media == null) _media = live;
-    if (!_startupLoaded && !shown) {
-      return const _PlaybackPreparing();
-    }
-    return Stack(
+    final loading = !_startupLoaded && !shown;
+    final page = Stack(
       fit: StackFit.expand,
       children: [
         FocusScope(
@@ -485,6 +483,17 @@ class _PlaybackPageState extends State<PlaybackPage> {
                   onClose: () => unawaited(_close()),
                 )
               : PictureInPictureView(handle: widget.handle),
+      ],
+    );
+    if (!loading) return page;
+    // Build the real player page underneath the opaque spinner before showing
+    // it. That lets the video surface attach and warm up while the user only
+    // sees the loading indicator, so playback is not black for seconds after.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeFocus(child: IgnorePointer(child: page)),
+        const _PlaybackPreparing(),
       ],
     );
   }
