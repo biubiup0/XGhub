@@ -656,6 +656,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
         _videoStarted &&
         (session?.paused ?? false);
     final label = _episodeLabel(drama, original, handle);
+    final height = MediaQuery.sizeOf(context).height;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -666,15 +667,10 @@ class _VideoFeedPageState extends State<VideoFeedPage>
             fit: StackFit.expand,
             children: [
               if (handle != null)
-                SwipeControls(
-                  session: handle.session,
-                  seekEnabled: true,
-                  levelsEnabled: false,
-                  child: PlayerVideo(
-                    handle: handle,
-                    player: handle.session.player,
-                    orientationFill: true,
-                  ),
+                PlayerVideo(
+                  handle: handle,
+                  player: handle.session.player,
+                  orientationFill: true,
                 ),
               if (loading)
                 IgnorePointer(
@@ -683,6 +679,20 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                     radius: 0,
                     details: false,
                     fit: BoxFit.fitWidth,
+                  ),
+                ),
+              if (handle != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: height * .20,
+                  bottom: height * .30,
+                  child: SwipeControls(
+                    session: handle.session,
+                    seekEnabled: true,
+                    levelsEnabled: false,
+                    axisLock: true,
+                    child: const ColoredBox(color: Colors.transparent),
                   ),
                 ),
             ],

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_device.dart';
@@ -24,6 +25,7 @@ class SwipeControls extends StatefulWidget {
     this.levelsEnabled,
     this.levels = false,
     this.episodes = false,
+    this.axisLock = false,
     required this.child,
   });
   final PlaybackSession session;
@@ -36,6 +38,7 @@ class SwipeControls extends StatefulWidget {
   final bool? levelsEnabled;
   final bool levels;
   final bool episodes;
+  final bool axisLock;
   final Widget child;
 
   @override
@@ -185,36 +188,57 @@ class _SwipeControlsState extends State<SwipeControls> {
     final episodeLabel = _episodeLabel();
     final level = _level;
     final value = _value;
+    final Widget gestures;
+    if (widget.axisLock && seek && !levels && !episodes) {
+      gestures = RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _AxisHorizontalDragGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _AxisHorizontalDragGestureRecognizer
+              >(_AxisHorizontalDragGestureRecognizer.new, (recognizer) {
+                recognizer
+                  ..onStart = _seekStart
+                  ..onUpdate = _seekUpdate
+                  ..onEnd = _seekEnd
+                  ..onCancel = _seekCancel;
+              }),
+        },
+        child: widget.child,
+      );
+    } else {
+      gestures = GestureDetector(
+        onHorizontalDragStart: seek ? _seekStart : null,
+        onHorizontalDragUpdate: seek ? _seekUpdate : null,
+        onHorizontalDragEnd: seek ? _seekEnd : null,
+        onHorizontalDragCancel: seek ? _seekCancel : null,
+        onVerticalDragStart: levels
+            ? (details) => unawaited(_levelStart(details))
+            : episodes
+            ? _episodeStart
+            : null,
+        onVerticalDragUpdate: levels
+            ? _levelUpdate
+            : episodes
+            ? _episodeUpdate
+            : null,
+        onVerticalDragEnd: levels
+            ? (_) => _levelEnd()
+            : episodes
+            ? _episodeEnd
+            : null,
+        onVerticalDragCancel: levels
+            ? _levelEnd
+            : episodes
+            ? _episodeCancel
+            : null,
+        child: widget.child,
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
-        GestureDetector(
-          onHorizontalDragStart: seek ? _seekStart : null,
-          onHorizontalDragUpdate: seek ? _seekUpdate : null,
-          onHorizontalDragEnd: seek ? _seekEnd : null,
-          onHorizontalDragCancel: seek ? _seekCancel : null,
-          onVerticalDragStart: levels
-              ? (details) => unawaited(_levelStart(details))
-              : episodes
-              ? _episodeStart
-              : null,
-          onVerticalDragUpdate: levels
-              ? _levelUpdate
-              : episodes
-              ? _episodeUpdate
-              : null,
-          onVerticalDragEnd: levels
-              ? (_) => _levelEnd()
-              : episodes
-              ? _episodeEnd
-              : null,
-          onVerticalDragCancel: levels
-              ? _levelEnd
-              : episodes
-              ? _episodeCancel
-              : null,
-          child: widget.child,
-        ),
+        gestures,
         FadePresence(
           child: _seekFrom != null
               ? _badge(_seekLabel())
@@ -294,4 +318,32 @@ class _SwipeControlsState extends State<SwipeControls> {
       ),
     ],
   );
+}
+
+class _AxisHorizontalDragGestureRecognizer
+    extends HorizontalDragGestureRecognizer {
+  Offset _travel = Offset.zero;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _travel = Offset.zero;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _travel += event.localDelta;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    final dx = _travel.dx.abs();
+    final dy = _travel.dy.abs();
+    return dx > computeHitSlop(pointerDeviceKind, gestureSettings) &&
+        dx > dy * 1.15;
+  }
 }
