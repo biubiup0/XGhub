@@ -50,6 +50,11 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   bool _controlsVisible = true;
   bool _systemUiImmersive = false;
   ValueNotifier<bool>? _immersive;
+  PlaybackHandle? _preloaded;
+  String _preloadedId = '';
+  String _preloadTargetId = '';
+  int _preloadGeneration = 0;
+  Timer? _preloadTimer;
 
   @override
   void initState() {
@@ -77,12 +82,15 @@ class _VideoFeedPageState extends State<VideoFeedPage>
           playerVisible(WidgetsBinding.instance.lifecycleState),
         );
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _active) unawaited(_ensurePlayback());
+          if (!mounted || !_active) return;
+          unawaited(_ensurePlayback());
+          _maybePreloadNext();
         });
       } else {
         _generation++;
         _openingId = null;
         _loading = false;
+        _cancelPreload();
         _handle?.session.setForeground(false);
         if (!_controlsVisible || _systemUiImmersive) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,6 +126,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     widget.store.removeListener(_storeChanged);
     WidgetsBinding.instance.removeObserver(this);
     _generation++;
+    _cancelPreload();
     _dropHandle();
     _feed?.removeListener(_feedChanged);
     _feed?.dispose();
@@ -141,6 +150,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     final previousSource = _sourceId;
     _generation++;
     _openingId = null;
+    _cancelPreload();
     _dropHandle();
     _feed?.removeListener(_feedChanged);
     _feed?.dispose();
@@ -205,6 +215,116 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     handle.dispose();
   }
 
+  void _cancelPreload() {
+    _preloadGeneration++;
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
+    _preloadTargetId = '';
+    _dropPreloaded();
+  }
+
+  void _cancelPendingPreload() {
+    _preloadGeneration++;
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
+    if (_preloaded == null) _preloadTargetId = '';
+  }
+
+  void _dropPreloaded() {
+    final handle = _preloaded;
+    _preloaded = null;
+    _preloadedId = '';
+    handle?.dispose();
+  }
+
+  PlaybackHandle? _takePreloaded(String dramaId) {
+    if (_preloadedId != dramaId || _preloaded == null) return null;
+    final handle = _preloaded;
+    _preloaded = null;
+    _preloadedId = '';
+    return handle;
+  }
+
+  void _attachHandle(PlaybackHandle handle, Drama drama) {
+    _handle = handle;
+    _openedId = drama.id;
+    _openingId = null;
+    _loading = false;
+    _loadError = null;
+    _detailDrama = _details[drama.id]?.drama ?? drama;
+    handle.session.addListener(_onSessionChanged);
+    handle.session.setForeground(
+      _active && playerVisible(WidgetsBinding.instance.lifecycleState),
+    );
+  }
+
+  void _maybePreloadNext() {
+    if (!mounted || !_active) return;
+    final feed = _feed;
+    final current = _handle;
+    if (feed == null || current == null) return;
+    if (!current.session.ready || current.session.paused) return;
+    final nextIndex = _index + 1;
+    if (nextIndex >= feed.items.length) return;
+    final next = feed.items[nextIndex];
+    if (next.id == _openedId || _preloadTargetId == next.id) return;
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
+    _preloadGeneration++;
+    _preloadTargetId = next.id;
+    if (_preloadedId != next.id) _dropPreloaded();
+    final generation = _preloadGeneration;
+    _preloadTimer = Timer(const Duration(milliseconds: 700), () {
+      _preloadTimer = null;
+      unawaited(_preloadNext(generation, next));
+    });
+  }
+
+  Future<void> _preloadNext(int generation, Drama drama) async {
+    if (!mounted || !_active || generation != _preloadGeneration) return;
+    if (_preloadTargetId != drama.id) return;
+    final repository = _repository;
+    if (repository == null) return;
+    try {
+      unawaited(
+        repository.cover(drama).then<void>((_) {}, onError: (Object _) {}),
+      );
+      final detail = _details[drama.id] ??= await repository.detail(drama);
+      if (!mounted || !_active || generation != _preloadGeneration) return;
+      if (detail.episodes.isEmpty) return;
+      final watch = widget.store.watched(detail.drama.id);
+      final episodeIndex = resumeEpisodeIndex(detail.episodes, watch);
+      final episode = detail.episodes[episodeIndex];
+      final position =
+          watch != null && watch.episode == episode.number && !watch.finished
+          ? watch.position
+          : 0.0;
+      final handle = PlaybackHandle(
+        repository: repository,
+        store: widget.store,
+        detail: detail,
+        index: episodeIndex,
+        position: position,
+        autoplay: false,
+        preopen: false,
+      );
+      handle.session.setForeground(false);
+      if (!mounted ||
+          !_active ||
+          generation != _preloadGeneration ||
+          _preloadTargetId != drama.id) {
+        handle.dispose();
+        return;
+      }
+      if (handle.session.error != null) {
+        handle.dispose();
+        return;
+      }
+      _preloaded = handle;
+      _preloadedId = drama.id;
+    } catch (_) {}
+  }
+
   Future<void> _ensurePlayback() async {
     if (!mounted || !_active) return;
     final repository = _repository;
@@ -216,7 +336,20 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     if (_openingId == drama.id) return;
     _openingId = drama.id;
     final generation = ++_generation;
+    _cancelPendingPreload();
     _dropHandle();
+    final preloaded = _takePreloaded(drama.id);
+    if (preloaded != null && preloaded.session.error == null) {
+      _attachHandle(preloaded, drama);
+      preloaded.session.activate();
+      preloaded.session.setPlaying(
+        _active && playerVisible(WidgetsBinding.instance.lifecycleState),
+      );
+      setState(() {});
+      _maybePreloadNext();
+      return;
+    }
+    preloaded?.dispose();
     setState(() {
       _loading = true;
       _loadError = null;
@@ -250,15 +383,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
         handle.dispose();
         return;
       }
-      _handle = handle;
-      _openedId = drama.id;
-      _openingId = null;
-      _detailDrama = detail.drama;
-      handle.session.addListener(_onSessionChanged);
-      handle.session.setForeground(
-        _active && playerVisible(WidgetsBinding.instance.lifecycleState),
-      );
+      _attachHandle(handle, drama);
       setState(() => _loading = false);
+      _maybePreloadNext();
     } catch (error) {
       if (!mounted || generation != _generation) return;
       _openingId = null;
@@ -270,7 +397,17 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   }
 
   void _onSessionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _maybePreloadNext();
+  }
+
+  void _retryCurrent() {
+    _dropHandle();
+    _openingId = null;
+    _loadError = null;
+    _loading = false;
+    unawaited(_ensurePlayback());
   }
 
   void _setControlsVisible(bool visible) {
@@ -373,8 +510,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   ) {
     final session = handle?.session;
     final ready = session?.ready ?? false;
-    final failed = active && _loadError != null;
-    final busy = active && (_loading || (handle != null && !ready));
+    final errorText = _loadError ?? session?.error;
+    final failed = active && errorText != null && errorText.isNotEmpty;
+    final busy = active && !failed && (_loading || (handle != null && !ready));
     final label = _episodeLabel(drama, original, handle);
     return Stack(
       fit: StackFit.expand,
@@ -382,8 +520,11 @@ class _VideoFeedPageState extends State<VideoFeedPage>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _onSurfaceTap(handle),
-          child: handle != null
-              ? SwipeControls(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (handle != null)
+                SwipeControls(
                   session: handle.session,
                   seekEnabled: true,
                   levelsEnabled: false,
@@ -394,8 +535,13 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                         ? VideoFit.fitWidth
                         : VideoFit.fitHeight,
                   ),
-                )
-              : DramaCover(drama: original, radius: 0, details: false),
+                ),
+              if (handle == null || !ready)
+                IgnorePointer(
+                  child: DramaCover(drama: original, radius: 0, details: false),
+                ),
+            ],
+          ),
         ),
         if (!ready && _controlsVisible)
           Positioned.fill(
@@ -440,18 +586,12 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _loadError!,
+                    errorText,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, height: 1.4),
                   ),
                   const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () {
-                      _openingId = null;
-                      unawaited(_ensurePlayback());
-                    },
-                    child: Text(tr('重试')),
-                  ),
+                  TextButton(onPressed: _retryCurrent, child: Text(tr('重试'))),
                 ],
               ),
             ),

@@ -2076,6 +2076,13 @@ class PlaybackSession extends ChangeNotifier {
 
   void togglePlayback() => _setPlaying(paused);
 
+  void activate() {
+    if (_closed || _engaged) return;
+    _engaged = true;
+    _resumeAfterForeground = false;
+    _notify();
+  }
+
   void setPlaying(bool playing) => _setPlaying(playing);
 
   void _setPlaying(bool playing) {
