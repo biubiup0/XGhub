@@ -647,23 +647,14 @@ class _FollowPageState extends State<FollowPage> {
     required List<Widget> header,
   }) {
     final recent = _mostRecentWatched(view.shown);
-    final updated = [
+    final dramas = [
+      ?recent,
       for (final entry in view.shown)
         if (entry != recent && entry.hasUpdates) entry,
-    ];
-    final rest = [
       for (final entry in view.shown)
         if (entry != recent && !entry.hasUpdates) entry,
     ];
-    final sections = <(String?, List<FollowEntry>)>[
-      if (recent != null) (tr('最近观看'), [recent]),
-      if (updated.isNotEmpty) (tr('有更新'), updated),
-      if (rest.isNotEmpty)
-        (updated.isEmpty && recent == null ? null : tr('其他追剧'), rest),
-    ];
-    final first = view.shown.isEmpty
-        ? null
-        : (recent ?? updated.firstOrNull ?? rest.first);
+    final first = dramas.firstOrNull;
     final pullable =
         !AppScope.of(context).television &&
         view.selection == null &&
@@ -703,75 +694,38 @@ class _FollowPageState extends State<FollowPage> {
             ),
           )
         else ...[
-          for (final (label, dramas) in sections) ...[
-            if (label != null)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset + 4, 12, inset, 10),
-                sliver: SliverToBoxAdapter(
-                  child: Semantics(
-                    header: true,
-                    child: Text.rich(
-                      TextSpan(
-                        text: label,
-                        children: [
-                          TextSpan(
-                            text: '  ${dramas.length}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+            sliver: SliverGrid.builder(
+              gridDelegate: delegate,
+              itemCount: dramas.length,
+              itemBuilder: (context, index) {
+                final entry = dramas[index];
+                return Focus(
+                  key: ValueKey(entry.key),
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) => wrapGridRow(
+                    index,
+                    _gridColumns.value,
+                    dramas.length,
+                    event,
+                  ),
+                  child: EnterOnce(
+                    id: entry.key,
+                    played: _entered,
+                    index: index,
+                    child: _poster(
+                      context,
+                      entry,
+                      view.selection,
+                      focusNode: entry == first ? widget.entryFocus : null,
                     ),
                   ),
-                ),
-              ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                inset,
-                label == null ? 12 : 0,
-                inset,
-                0,
-              ),
-              sliver: SliverGrid.builder(
-                gridDelegate: delegate,
-                itemCount: dramas.length,
-                itemBuilder: (context, index) {
-                  final entry = dramas[index];
-                  return Focus(
-                    key: ValueKey(entry.key),
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onKeyEvent: (_, event) => wrapGridRow(
-                      index,
-                      _gridColumns.value,
-                      dramas.length,
-                      event,
-                    ),
-                    child: EnterOnce(
-                      id: entry.key,
-                      played: _entered,
-                      index: index,
-                      child: _poster(
-                        context,
-                        entry,
-                        view.selection,
-                        focusNode: entry == first ? widget.entryFocus : null,
-                      ),
-                    ),
-                  );
-                },
-              ),
+                );
+              },
             ),
-          ],
+          ),
           SliverPadding(
             padding: EdgeInsets.only(
               bottom: AppScope.of(context).television
