@@ -733,15 +733,15 @@ void main() {
     },
   );
 
-  test('tapping play while loading keeps the play intent for the opener', () async {
+  test('returning from background restores play intent for a loading episode', () async {
     final repository = _GatedPlaybackRepository();
     final store = await openStore();
     final (session, player) = await _open(repository, store);
 
     expect(session.loading, isTrue);
     session.setForeground(false);
+    expect(session.paused, isTrue);
     session.setForeground(true);
-    session.togglePlayback();
     expect(session.paused, isFalse);
 
     repository.gate.complete();
@@ -751,18 +751,24 @@ void main() {
     expect(player.state.playing, isTrue);
   });
 
-  test('tapping play after background uses paused intent instead of player state', () async {
+  test('returning from background resumes playback, but not a manual pause', () async {
     final repository = _PlaybackRepository();
     final store = await openStore();
     final (session, player) = await _open(repository, store);
 
     session.setForeground(false);
     expect(session.paused, isTrue);
-    player.state = player.state.copyWith(playing: true);
-    session.togglePlayback();
+    session.setForeground(true);
     await pumpEventQueue();
     expect(session.paused, isFalse);
     expect(player.state.playing, isTrue);
+
+    session.togglePlayback();
+    session.setForeground(false);
+    session.setForeground(true);
+    await pumpEventQueue();
+    expect(session.paused, isTrue);
+    expect(player.state.playing, isFalse);
   });
 
   test(
@@ -1361,7 +1367,7 @@ void main() {
       expect(session.healthTimerActive, isFalse);
 
       session.setForeground(true);
-      expect(session.healthTimerActive, isFalse);
+      expect(session.healthTimerActive, isTrue);
 
       session.start(2);
       expect(session.healthTimerActive, isTrue);

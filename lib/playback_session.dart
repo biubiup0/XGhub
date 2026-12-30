@@ -463,6 +463,7 @@ class PlaybackSession extends ChangeNotifier {
   bool _visible = true;
   bool _docked = false;
   bool _playIntent = true;
+  bool _resumeAfterForeground = false;
   bool _pendingError = false;
   bool _boosting = false;
   bool _boostLocked = false;
@@ -2078,6 +2079,7 @@ class PlaybackSession extends ChangeNotifier {
   void setPlaying(bool playing) => _setPlaying(playing);
 
   void _setPlaying(bool playing) {
+    _resumeAfterForeground = false;
     if (!_usable) return;
     if (!ready) {
       if (_loading && _error == null && _playIntent != playing) {
@@ -2549,6 +2551,7 @@ class PlaybackSession extends ChangeNotifier {
     _health.reset();
     _sync();
     if (!foreground) {
+      _resumeAfterForeground = _playIntent;
       endBoost();
       _playIntent = false;
       _pausedSince = DateTime.now();
@@ -2561,6 +2564,10 @@ class PlaybackSession extends ChangeNotifier {
       unawaited(saveProgress());
       _notify();
     } else {
+      if (_resumeAfterForeground) {
+        _resumeAfterForeground = false;
+        _setPlaying(true);
+      }
       _syncHealthTimer();
       _holdNetworkSpeed();
       if (_pendingError) _queueRecovery('foreground_pending_error');
