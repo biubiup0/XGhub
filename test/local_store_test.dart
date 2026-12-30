@@ -900,6 +900,33 @@ void main() {
     );
   });
 
+  test('watch history keeps the 50 most recent entries across restarts', () async {
+    final store = await _open();
+    for (var i = 1; i <= 55; i++) {
+      await store.saveWatch(
+        WatchEntry(
+          drama: drama('h$i'),
+          episode: 1,
+          position: 10,
+          duration: 100,
+          updatedAt: DateTime(2026, 10, 20, 0, i),
+        ),
+      );
+    }
+    expect(store.history.length, 50);
+    expect(store.history.first.drama.id, 'hongguo:h55');
+    expect(store.history.last.drama.id, 'hongguo:h6');
+    expect(
+      (_read(store, 'users/default/history.json') as List).length,
+      50,
+    );
+
+    final restarted = await restartStore(store);
+    expect(restarted.history.length, 50);
+    expect(restarted.history.first.drama.id, 'hongguo:h55');
+    expect(restarted.history.last.drama.id, 'hongguo:h6');
+  });
+
   test('WebDAV snapshot keeps combined favorites after restart', () async {
     final store = await _open();
     await store.toggleFavorite(first);

@@ -11,6 +11,7 @@ import 'models.dart';
 
 const webDavMaxSyncBytes = 8 * 1024 * 1024;
 const webDavMaxHistory = 300;
+const maxWatchHistory = 50;
 const webDavMaxFavorites = 20000;
 const webDavMaxRecentSearches = 100;
 const webDavMaxSearchRunes = 80;
@@ -493,8 +494,8 @@ SyncMergeResult mergeSyncSnapshots(
     final cmp = b.updatedAt.compareTo(a.updatedAt);
     return cmp != 0 ? cmp : a.drama.id.compareTo(b.drama.id);
   });
-  if (mergedHistoryList.length > webDavMaxHistory) {
-    mergedHistoryList.removeRange(webDavMaxHistory, mergedHistoryList.length);
+  if (mergedHistoryList.length > maxWatchHistory) {
+    mergedHistoryList.removeRange(maxWatchHistory, mergedHistoryList.length);
   }
   final watchedIds = {for (final entry in mergedHistoryList) entry.drama.id};
 

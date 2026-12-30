@@ -420,6 +420,17 @@ class LocalStore extends ChangeNotifier {
         _history[entry.drama.id] = entry;
       } catch (_) {}
     }
+    if (_history.length > maxWatchHistory) {
+      final kept = _history.values.toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      final trimmed = kept.take(maxWatchHistory).toList();
+      _history
+        ..clear()
+        ..addEntries(trimmed.map((entry) => MapEntry(entry.drama.id, entry)));
+      await _write(_userFile(id, 'history'), [
+        for (final entry in trimmed) entry.toJson(),
+      ]).catchError((Object _) {});
+    }
     for (final row in _rows(collection.favorites)) {
       try {
         final drama = Drama.fromJson(row);
@@ -1257,13 +1268,15 @@ class LocalStore extends ChangeNotifier {
     Iterable<WatchEntry> entries, {
     bool flush = true,
   }) async {
-    final rows = entries.toList();
+    final rows = entries.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final kept = rows.take(maxWatchHistory).toList();
     await _write(_userFile(_current, 'history'), [
-      for (final entry in rows) entry.toJson(),
+      for (final entry in kept) entry.toJson(),
     ], flush: flush);
     _history
       ..clear()
-      ..addEntries(rows.map((entry) => MapEntry(entry.drama.id, entry)));
+      ..addEntries(kept.map((entry) => MapEntry(entry.drama.id, entry)));
     _cachedHistory = null;
     _libraryRevision++;
   }
@@ -1464,7 +1477,7 @@ class LocalStore extends ChangeNotifier {
           if (other.drama.id != id) other,
         current,
       ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      await _saveHistory(sorted.take(300), flush: !quiet);
+      await _saveHistory(sorted, flush: !quiet);
       if (_syncMeta.historyDeletedAt.containsKey(id)) {
         final historyDeleted = Map<String, int>.of(_syncMeta.historyDeletedAt)
           ..remove(id);
@@ -1609,7 +1622,7 @@ class LocalStore extends ChangeNotifier {
     final history = _history.values.toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return SyncSnapshot(
-      history: history,
+      history: history.take(maxWatchHistory).toList(),
       favorites: _favorites.values.toList(),
       followStates: Map<String, FollowState>.of(_followStates),
       recentSearches: recentSearches,
@@ -1655,7 +1668,7 @@ class LocalStore extends ChangeNotifier {
         },
       });
       await _write(_userFile(_current, 'history'), [
-        for (final entry in history.take(webDavMaxHistory)) entry.toJson(),
+        for (final entry in history.take(maxWatchHistory)) entry.toJson(),
       ]);
       await _write(_userFile(_current, 'settings'), nextUserSettings);
       await _write(_userFile(_current, 'syncMeta'), prunedMeta.toJson());
@@ -1669,7 +1682,7 @@ class LocalStore extends ChangeNotifier {
         ..clear()
         ..addEntries(
           history
-              .take(webDavMaxHistory)
+              .take(maxWatchHistory)
               .map((entry) => MapEntry(entry.drama.id, entry)),
         );
       _userSettings = nextUserSettings;

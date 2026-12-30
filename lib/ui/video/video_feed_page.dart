@@ -808,6 +808,12 @@ class _VideoFeedPageState extends State<VideoFeedPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (handle != null && handle.session.hasNext) ...[
+                  _NextEpisodeAction(
+                    onPressed: () => unawaited(handle.session.next()),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 ListenableBuilder(
                   listenable: widget.store,
                   builder: (context, _) {
@@ -996,6 +1002,41 @@ class _SearchAction extends StatelessWidget {
         width: 56,
         child: Text(
           tr('搜索'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _NextEpisodeAction extends StatelessWidget {
+  const _NextEpisodeAction({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RoundAction(
+        tooltip: tr('下一集'),
+        onPressed: onPressed,
+        child: const Icon(
+          Icons.skip_next_rounded,
+          color: Colors.white,
+          size: 28,
+        ),
+      ),
+      const SizedBox(height: 2),
+      SizedBox(
+        width: 56,
+        child: Text(
+          tr('下一集'),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white,
