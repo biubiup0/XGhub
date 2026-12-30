@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../app_language.dart';
 import '../../picture_in_picture.dart';
+import '../../window_occlusion.dart';
 import '../../desktop_player_bindings.dart';
 import '../../playback_session.dart';
 import '../widgets/contained_slider.dart';
@@ -20,7 +21,8 @@ bool playerVisible(AppLifecycleState? state) =>
     state == null ||
     state == AppLifecycleState.resumed ||
     state == AppLifecycleState.inactive ||
-    PictureInPicture.instance.active;
+    PictureInPicture.instance.active ||
+    WindowOcclusion.partial.value;
 
 Widget _video(PlaybackHandle handle) => PlayerVideo(
   key: ValueKey(handle.session.player),

@@ -23,11 +23,13 @@ import 'ui/app.dart';
 import 'ui/player/playback_handle.dart';
 import 'ui/theme/app_theme.dart';
 import 'window_frame.dart';
+import 'window_occlusion.dart';
 import 'window_on_top.dart';
 import 'windows_data_migration.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(WindowOcclusion.start());
   PaintingBinding.instance.imageCache.maximumSizeBytes = 128 << 20;
   if (Platform.isMacOS || Platform.isLinux) {
     AppLifecycleListener(

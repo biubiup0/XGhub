@@ -14,6 +14,7 @@ import '../../models.dart';
 import '../../picture_in_picture.dart';
 import '../../playback_session.dart';
 import '../../wide_window.dart';
+import '../../window_occlusion.dart';
 import '../app_scope.dart';
 import 'audio_player_page.dart';
 import 'landscape_player_page.dart';
@@ -102,6 +103,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
   bool _forceDispose = false;
   bool _televisionCached = false;
   bool _startupLoaded = false;
+  Timer? _occlusionSettle;
   BackgroundPlaybackController? _backgroundPlayback;
   Player? _bound;
   final _playbackStreams = <StreamSubscription<Object>>[];
@@ -123,6 +125,7 @@ class _PlaybackPageState extends State<PlaybackPage> {
     );
     _startupLoaded = _readyForPlayer();
     _session.addListener(_changed);
+    WindowOcclusion.partial.addListener(_windowOcclusionChanged);
     widget.store.addListener(_sync);
     _padFullscreen.addListener(_padFullscreenChanged);
     _pip.addListener(_pipChanged);
@@ -153,6 +156,8 @@ class _PlaybackPageState extends State<PlaybackPage> {
   @override
   void dispose() {
     _session.removeListener(_changed);
+    _occlusionSettle?.cancel();
+    WindowOcclusion.partial.removeListener(_windowOcclusionChanged);
     widget.store.removeListener(_sync);
     _pip.removeListener(_pipChanged);
     if (_pip.onAction == _action) _pip.onAction = null;
@@ -190,6 +195,27 @@ class _PlaybackPageState extends State<PlaybackPage> {
       widget.handle.dispose();
     }
     super.dispose();
+  }
+
+  void _windowOcclusionChanged() {
+    if (!mounted) return;
+    _occlusionSettle?.cancel();
+    _occlusionSettle = null;
+    if (WindowOcclusion.partial.value) {
+      _session.setForeground(
+        playerVisible(WidgetsBinding.instance.lifecycleState),
+      );
+      return;
+    }
+    // Let the lifecycle resume arrive first when the floating window closes.
+    // If the app stays in the background, pause after the short grace period.
+    _occlusionSettle = Timer(const Duration(milliseconds: 250), () {
+      _occlusionSettle = null;
+      if (!mounted) return;
+      _session.setForeground(
+        playerVisible(WidgetsBinding.instance.lifecycleState),
+      );
+    });
   }
 
   bool _readyForPlayer() {

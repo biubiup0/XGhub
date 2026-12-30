@@ -13,6 +13,9 @@ import { display, window } from '@kit.ArkUI';
 export default class EntryAbility extends FlutterAbility {
   private filePickerChannel?: MethodChannel;
   private deviceChannel?: MethodChannel;
+  private occlusionChannel?: MethodChannel;
+  private occlusionListening = false;
+  private windowPartiallyOccluded = false;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     super.onCreate(want, launchParam);
@@ -22,6 +25,7 @@ export default class EntryAbility extends FlutterAbility {
   onForeground(): void {
     super.onForeground();
     this.applyMissionLabel();
+    this.setupWindowOcclusion();
   }
 
   private applyMissionLabel(): void {
@@ -60,6 +64,41 @@ export default class EntryAbility extends FlutterAbility {
       onMethodCall: (call: MethodCall, result: MethodResult): void => {
         this.handleDeviceCall(call, result);
       },
+    });
+    this.occlusionChannel = new MethodChannel(
+      flutterEngine.dartExecutor.getBinaryMessenger(),
+      'duanju/window_occlusion',
+    );
+    this.occlusionChannel.setMethodCallHandler({
+      onMethodCall: (call: MethodCall, result: MethodResult): void => {
+        if (call.method === 'isPartial') {
+          result.success(this.windowPartiallyOccluded);
+          return;
+        }
+        result.notImplemented();
+      },
+    });
+  }
+
+  private setupWindowOcclusion(): void {
+    if (this.occlusionListening) return;
+    this.occlusionListening = true;
+    window.getLastWindow(this.context).then((mainWindow) => {
+      try {
+        mainWindow.on('occlusionStateChanged', (state: window.OcclusionState) => {
+          this.windowPartiallyOccluded = state === window.OcclusionState.PARTIAL_OCCLUSION;
+          this.occlusionChannel?.invokeMethod('occlusion', {
+            'partial': this.windowPartiallyOccluded,
+          });
+        });
+      } catch (error) {
+        this.occlusionListening = false;
+        const failure = error as BusinessError;
+        console.error(`XGhub: window occlusion listener failed: ${failure.code} ${failure.message}`);
+      }
+    }).catch((error: BusinessError) => {
+      this.occlusionListening = false;
+      console.error(`XGhub: get window for occlusion failed: ${error.code} ${error.message}`);
     });
   }
 
