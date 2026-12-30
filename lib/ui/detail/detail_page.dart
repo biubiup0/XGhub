@@ -169,6 +169,7 @@ Future<void> openDramaDetail(
   LocalStore store,
   Drama drama, {
   bool autoplay = false,
+  bool playIfSingle = true,
   List<DramaSeason> seasonHints = const [],
   bool seasonSeries = false,
 }) {
@@ -176,6 +177,7 @@ Future<void> openDramaDetail(
     store: store,
     drama: drama,
     autoplay: autoplay,
+    playIfSingle: playIfSingle,
     seasonHints: seasonHints,
     seasonSeries: seasonSeries,
   );
@@ -196,12 +198,14 @@ class DetailPage extends StatefulWidget {
     required this.store,
     required this.drama,
     this.autoplay = false,
+    this.playIfSingle = true,
     this.seasonHints = const [],
     this.seasonSeries = false,
   });
   final LocalStore store;
   final Drama drama;
   final bool autoplay;
+  final bool playIfSingle;
   final List<DramaSeason> seasonHints;
   final bool seasonSeries;
 
@@ -229,11 +233,14 @@ class _DetailPageState extends State<DetailPage> {
   Object? _exceedsKey;
   bool _exceedsCached = false;
   PlaybackHandle? _watched;
-  late final bool _direct =
+  late final bool _directSetting =
       !AppScope.of(context).television &&
       widget.store.playbackPreferences.directPlay;
-  late bool _autoplayPending = widget.autoplay || _direct;
-  late bool _curtain = widget.autoplay || _direct;
+  bool get _singleEpisode => _details?.episodes.length == 1;
+  bool get _direct => _directSetting || (widget.playIfSingle && _singleEpisode);
+  late bool _autoplayPending = widget.autoplay || _directSetting;
+  late bool _curtain = widget.autoplay || _directSetting;
+  bool _singlePlayChecked = false;
 
   @override
   void didChangeDependencies() {
@@ -317,6 +324,19 @@ class _DetailPageState extends State<DetailPage> {
     _handle?.session.syncMergedChoices(merged);
     _watched?.session.syncMergedChoices(merged);
     _preopen();
+    if (widget.playIfSingle &&
+        !_directSetting &&
+        !_singlePlayChecked &&
+        _ready &&
+        _singleEpisode) {
+      _singlePlayChecked = true;
+      if (!_autoplayPending) {
+        _autoplayPending = true;
+        if (mounted) {
+          setState(() => _curtain = true);
+        }
+      }
+    }
     unawaited(_autoplay());
   }
 
@@ -705,7 +725,7 @@ class _DetailPageState extends State<DetailPage> {
                 hasScrollBody: false,
                 child: _episodeStatus(details),
               )
-            else ...[
+            else if (details.episodes.length > 1) ...[
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(20 + left, 8, 8 + right, 0),
@@ -897,7 +917,7 @@ class _DetailPageState extends State<DetailPage> {
                           children: [
                             if (details.displaySeasons.isNotEmpty)
                               _seasonRow(details, m),
-                            if (details.episodes.isNotEmpty) ...[
+                            if (details.episodes.length > 1) ...[
                               _episodeHeader(details, m),
                               if (details.useMergedChoices)
                                 _mergedSeasonList(details, m),
@@ -907,7 +927,7 @@ class _DetailPageState extends State<DetailPage> {
                               if (!details.useMergedChoices) _grid(details, m),
                             ] else if (details.loading)
                               _loadingEpisodes(details.drama.episodes)
-                            else
+                            else if (details.episodes.isEmpty)
                               _episodeError(details, false),
                           ],
                         ),

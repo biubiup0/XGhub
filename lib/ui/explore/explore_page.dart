@@ -123,6 +123,7 @@ class ExplorePageState extends State<ExplorePage> {
   void _open(
     Drama drama, {
     bool autoplay = false,
+    bool playIfSingle = true,
     List<DramaSeason> seasonHints = const [],
     bool seasonSeries = false,
   }) => openDramaDetail(
@@ -130,6 +131,7 @@ class ExplorePageState extends State<ExplorePage> {
     widget.store,
     drama,
     autoplay: autoplay,
+    playIfSingle: playIfSingle,
     seasonHints: seasonHints,
     seasonSeries: seasonSeries,
   );
@@ -693,7 +695,7 @@ class ExplorePageState extends State<ExplorePage> {
         key: ValueKey(('resume', explore.source?.id ?? '')),
         entries: resumes,
         onPlay: (drama) => _open(drama, autoplay: true),
-        onDetail: _open,
+        onDetail: (drama) => _open(drama, playIfSingle: false),
       );
     }
     if (explore.featuredIn(tab) case final drama?) {
@@ -707,7 +709,7 @@ class ExplorePageState extends State<ExplorePage> {
         ].join(' · '),
         action: tr('立即观看'),
         onPlay: () => _open(drama, autoplay: true),
-        onDetail: () => _open(drama),
+        onDetail: () => _open(drama, playIfSingle: false),
       );
     }
     return null;

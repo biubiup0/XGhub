@@ -407,7 +407,8 @@ class _DownloadedDramaPageState extends State<DownloadedDramaPage> {
     icon: icon ? Icons.refresh_rounded : null,
   );
 
-  void _openDetail(Drama drama) => openDramaDetail(context, widget.store, drama);
+  void _openDetail(Drama drama) =>
+      openDramaDetail(context, widget.store, drama, playIfSingle: false);
 
   Widget _editButton(DownloadedDrama? item, {bool icon = true}) => _textButton(
     tr('编辑'),
