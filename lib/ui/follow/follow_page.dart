@@ -646,21 +646,24 @@ class _FollowPageState extends State<FollowPage> {
     double pullEdgeOffset = 0,
     required List<Widget> header,
   }) {
+    final recent = _mostRecentWatched(view.shown);
     final updated = [
       for (final entry in view.shown)
-        if (entry.hasUpdates) entry,
+        if (entry != recent && entry.hasUpdates) entry,
     ];
     final rest = [
       for (final entry in view.shown)
-        if (!entry.hasUpdates) entry,
+        if (entry != recent && !entry.hasUpdates) entry,
     ];
     final sections = <(String?, List<FollowEntry>)>[
+      if (recent != null) (tr('最近观看'), [recent]),
       if (updated.isNotEmpty) (tr('有更新'), updated),
-      if (rest.isNotEmpty) (updated.isEmpty ? null : tr('其他追剧'), rest),
+      if (rest.isNotEmpty)
+        (updated.isEmpty && recent == null ? null : tr('其他追剧'), rest),
     ];
     final first = view.shown.isEmpty
         ? null
-        : (updated.firstOrNull ?? rest.first);
+        : (recent ?? updated.firstOrNull ?? rest.first);
     final pullable =
         !AppScope.of(context).television &&
         view.selection == null &&
@@ -786,6 +789,26 @@ class _FollowPageState extends State<FollowPage> {
             child: scroll,
           )
         : scroll;
+  }
+
+  FollowEntry? _mostRecentWatched(List<FollowEntry> entries) {
+    FollowEntry? recent;
+    DateTime? latest;
+    for (final entry in entries) {
+      DateTime? watchedAt;
+      for (final drama in [entry.displayDrama, ...entry.followedDramas]) {
+        final watch = widget.store.watched(drama.id);
+        if (watch != null &&
+            (watchedAt == null || watch.updatedAt.isAfter(watchedAt))) {
+          watchedAt = watch.updatedAt;
+        }
+      }
+      if (watchedAt != null && (latest == null || watchedAt.isAfter(latest))) {
+        latest = watchedAt;
+        recent = entry;
+      }
+    }
+    return recent;
   }
 
   Widget _poster(

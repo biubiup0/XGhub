@@ -14,6 +14,7 @@ import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../player/mini_player.dart';
+import '../player/paused_mark.dart';
 import '../player/playback_handle.dart';
 import '../player/player_video.dart';
 import '../player/swipe_controls.dart';
@@ -567,11 +568,12 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     );
   }
 
-  void _onSurfaceTap(PlaybackHandle? handle) {
+  void _onSurfaceTap(PlaybackHandle? handle, Offset position, Size size) {
     if (!_controlsVisible) {
       _setControlsVisible(true);
       return;
     }
+    if (!inCenterPauseZone(position, size)) return;
     handle?.session.togglePlayback();
   }
 
@@ -659,36 +661,42 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     return Stack(
       fit: StackFit.expand,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _onSurfaceTap(handle),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (handle != null)
-                SwipeControls(
-                  session: handle.session,
-                  seekEnabled: true,
-                  levelsEnabled: false,
-                  axisLock: true,
-                  seekTop: .20,
-                  seekBottom: .70,
-                  child: PlayerVideo(
-                    handle: handle,
-                    player: handle.session.player,
-                    orientationFill: true,
+        LayoutBuilder(
+          builder: (context, constraints) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) => _onSurfaceTap(
+              handle,
+              details.localPosition,
+              constraints.biggest,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (handle != null)
+                  SwipeControls(
+                    session: handle.session,
+                    seekEnabled: true,
+                    levelsEnabled: false,
+                    axisLock: true,
+                    seekTop: .20,
+                    seekBottom: .70,
+                    child: PlayerVideo(
+                      handle: handle,
+                      player: handle.session.player,
+                      orientationFill: true,
+                    ),
                   ),
-                ),
-              if (loading)
-                IgnorePointer(
-                  child: DramaCover(
-                    drama: original,
-                    radius: 0,
-                    details: false,
-                    fit: BoxFit.fitWidth,
+                if (loading)
+                  IgnorePointer(
+                    child: DramaCover(
+                      drama: original,
+                      radius: 0,
+                      details: false,
+                      fit: BoxFit.fitWidth,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         if (loading && _controlsVisible)
@@ -720,26 +728,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
               child: CircularProgressIndicator(strokeWidth: 2.6),
             ),
           ),
-        if (paused)
-          const Center(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Color(0x59000000),
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 60,
-                  height: 60,
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 36,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        if (paused) const PausedMark(),
         if (failed && _controlsVisible)
           Center(
             child: Padding(

@@ -23,6 +23,7 @@ import 'episode_grid.dart';
 import 'fade_presence.dart';
 import 'mini_player.dart';
 import 'playback_sheets.dart';
+import 'paused_mark.dart';
 import 'playback_handle.dart';
 import 'player_home_button.dart';
 import 'player_lock.dart';
@@ -648,9 +649,18 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               child: LayoutBuilder(
                 builder: (context, constraints) => GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _pinching || _session.locked
+                  onTapUp: _pinching || _session.locked
                       ? null
-                      : session.togglePlayback,
+                      : (details) {
+                          if (inCenterPauseZone(
+                            details.localPosition,
+                            constraints.biggest,
+                          )) {
+                            session.togglePlayback();
+                          } else {
+                            _wake();
+                          }
+                        },
                   onLongPressStart: _pinching || _session.locked
                       ? null
                       : (details) => _pressStart(details, constraints.maxWidth),
@@ -749,28 +759,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
             ],
           ),
         ),
-        Center(
-          child: FadePresence(
-            scaleFrom: .8,
-            child: session.ready && session.paused
-                ? IgnorePointer(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .35),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.play_arrow_rounded,
-                        size: 44,
-                        color: Colors.white.withValues(alpha: .9),
-                      ),
-                    ),
-                  )
-                : null,
-          ),
-        ),
+        if (session.ready && session.paused) const PausedMark(),
         FadePresence(
           duration: Motion.medium,
           child: session.ready && session.stalled

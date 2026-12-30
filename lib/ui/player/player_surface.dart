@@ -20,6 +20,7 @@ import '../widgets/motion/motion_widgets.dart';
 import 'cast_page.dart';
 import 'danmaku_overlay.dart';
 import 'fade_presence.dart';
+import 'paused_mark.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
 import 'player_lock.dart';
@@ -260,8 +261,19 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _show();
   }
 
-  void _tapUp(TapUpDetails details, double width) {
+  void _toggleControls() {
+    if (_visible && !_session.paused && _session.ready && !_session.stalled) {
+      _hideTimer?.cancel();
+      setState(() => _visible = false);
+    } else {
+      _show();
+    }
+  }
+
+  void _tapUp(TapUpDetails details, Size size) {
     widget.onSurface();
+    final width = size.width;
+    final center = inCenterPauseZone(details.localPosition, size);
     final x = details.localPosition.dx;
     final side = !_session.store.playbackPreferences.doubleTapSeek
         ? 0
@@ -283,7 +295,13 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       }
       return;
     }
-    _tapTimer = Timer(const Duration(milliseconds: 300), _togglePlayback);
+    _tapTimer = Timer(const Duration(milliseconds: 300), () {
+      if (center) {
+        _togglePlayback();
+      } else {
+        _toggleControls();
+      }
+    });
   }
 
   void _wheel(PointerSignalEvent event) {
@@ -504,7 +522,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                       behavior: HitTestBehavior.opaque,
                       onTapUp: locked
                           ? null
-                          : (details) => _tapUp(details, constraints.maxWidth),
+                          : (details) => _tapUp(details, constraints.biggest),
                       onLongPressStart: locked ? null : (_) => _pressStart(),
                       onLongPressEnd: locked ? null : (_) => _pressEnd(),
                       onLongPressCancel: locked ? null : _pressEnd,
@@ -545,7 +563,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                 null => null,
               },
             ),
-            _pausedMark(_session.ready && _session.paused),
+            if (_session.ready && _session.paused) const PausedMark(),
             FadePresence(
               scaleFrom: .9,
               child: _streak != 0 ? _streakBadge() : null,
@@ -624,36 +642,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         ),
       );
     },
-  );
-
-  Widget _pausedMark(bool shown) => Positioned(
-    right: 20,
-    bottom: 92,
-    child: IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: shown ? 1 : 0,
-        duration: Motion.of(context, Motion.short),
-        curve: shown ? Motion.enter : Motion.exit,
-        child: AnimatedScale(
-          scale: shown ? 1 : .8,
-          duration: Motion.of(context, Motion.short),
-          curve: shown ? Motion.enter : Motion.exit,
-          child: Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .4),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.play_arrow_rounded,
-              size: 42,
-              color: Colors.white.withValues(alpha: .9),
-            ),
-          ),
-        ),
-      ),
-    ),
   );
 
   Widget _streakBadge() {

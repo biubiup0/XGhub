@@ -26,6 +26,7 @@ import '../widgets/follow_button.dart';
 import 'episode_grid.dart';
 import 'merged_episode_list.dart';
 import 'mini_player.dart';
+import 'paused_mark.dart';
 import 'playback_handle.dart';
 import 'playback_sheets.dart';
 import 'player_home_button.dart';
@@ -274,11 +275,22 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _say(tr('已解锁'));
   }
 
-  void _tapUp(TapUpDetails details, double width, bool full) {
+  void _toggleControls() {
+    if (_visible && !_pinned) {
+      _hideTimer?.cancel();
+      setState(() => _visible = false);
+    } else {
+      _show();
+    }
+  }
+
+  void _tapUp(TapUpDetails details, Size size, bool full) {
     if (_session.locked) {
       _say(tr('已锁定，点屏幕显示锁图标'));
       return;
     }
+    final width = size.width;
+    final center = inCenterPauseZone(details.localPosition, size);
     final x = details.localPosition.dx;
     final side =
         !full && widget.onFullscreen == null ||
@@ -302,7 +314,13 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       }
       return;
     }
-    _tapTimer = Timer(const Duration(milliseconds: 300), _togglePlayback);
+    _tapTimer = Timer(const Duration(milliseconds: 300), () {
+      if (center) {
+        _togglePlayback();
+      } else {
+        _toggleControls();
+      }
+    });
   }
 
   void _startStreak(int side) {
@@ -556,13 +574,14 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
               behavior: HitTestBehavior.opaque,
               onTapUp: locked
                   ? null
-                  : (details) => _tapUp(details, constraints.maxWidth, full),
+                  : (details) => _tapUp(details, constraints.biggest, full),
               onLongPressStart: locked ? null : (_) => _pressStart(),
               onLongPressEnd: locked ? null : (_) => _pressEnd(),
               onLongPressCancel: locked ? null : _pressEnd,
             ),
           ),
         ),
+        if (session.ready && session.paused) const PausedMark(),
         FadePresence(
           duration: Motion.medium,
           child: session.ready && session.stalled
