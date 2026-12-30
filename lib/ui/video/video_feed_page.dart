@@ -9,7 +9,6 @@ import '../../drama_feed.dart';
 import '../../follow_state.dart';
 import '../../local_store.dart';
 import '../../models.dart';
-import '../../playback_preferences.dart';
 import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
@@ -314,6 +313,18 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   Future<void> _preloadNext(int generation, Drama drama) async {
     if (!mounted || !_active || generation != _preloadGeneration) return;
     if (_preloadTargetId != drama.id) return;
+    final feed = _feed;
+    final current = _handle;
+    if (feed == null ||
+        current == null ||
+        !current.session.ready ||
+        current.session.paused ||
+        current.session.error != null ||
+        _index + 1 >= feed.items.length ||
+        feed.items[_index + 1].id != drama.id) {
+      if (_preloadTargetId == drama.id) _preloadTargetId = '';
+      return;
+    }
     final repository = _repository;
     if (repository == null) return;
     try {
@@ -322,6 +333,14 @@ class _VideoFeedPageState extends State<VideoFeedPage>
       );
       final detail = _details[drama.id] ??= await repository.detail(drama);
       if (!mounted || !_active || generation != _preloadGeneration) return;
+      final activeHandle = _handle;
+      if (activeHandle == null ||
+          !activeHandle.session.ready ||
+          activeHandle.session.paused ||
+          activeHandle.session.error != null) {
+        _preloadTargetId = '';
+        return;
+      }
       if (detail.episodes.isEmpty) return;
       final watch = widget.store.watched(detail.drama.id);
       final episodeIndex = resumeEpisodeIndex(detail.episodes, watch);
@@ -544,6 +563,12 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     final errorText = _loadError ?? session?.error;
     final failed = active && errorText != null && errorText.isNotEmpty;
     final busy = active && !failed && (_loading || loading);
+    final paused =
+        active &&
+        _controlsVisible &&
+        !failed &&
+        _videoStarted &&
+        (session?.paused ?? false);
     final label = _episodeLabel(drama, original, handle);
     return Stack(
       fit: StackFit.expand,
@@ -562,9 +587,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                   child: PlayerVideo(
                     handle: handle,
                     player: handle.session.player,
-                    fit: handle.session.aspectRatio >= 1
-                        ? VideoFit.fitWidth
-                        : VideoFit.fitHeight,
+                    orientationFill: true,
                   ),
                 ),
               if (loading)
@@ -606,6 +629,26 @@ class _VideoFeedPageState extends State<VideoFeedPage>
             child: SizedBox.square(
               dimension: 30,
               child: CircularProgressIndicator(strokeWidth: 2.6),
+            ),
+          ),
+        if (paused)
+          const Center(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x59000000),
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 88,
+                  height: 88,
+                  child: Icon(
+                    Icons.pause_rounded,
+                    color: Colors.white,
+                    size: 52,
+                  ),
+                ),
+              ),
             ),
           ),
         if (failed && _controlsVisible)

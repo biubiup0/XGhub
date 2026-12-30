@@ -85,10 +85,15 @@ class MinePage extends StatelessWidget {
       title: tr('定时关闭'),
       options: [
         ChoiceOption(0, tr('关闭')),
+        ChoiceOption(-1, tr('播完本集')),
         for (final minutes in const [15, 30, 60, 90])
           ChoiceOption(minutes, tr('{0} 分钟', [minutes])),
       ],
-      selected: timer.active ? timer.minutes : 0,
+      selected: timer.episodeEnd
+          ? -1
+          : timer.active
+          ? timer.minutes
+          : 0,
       grid: const ChoiceGrid(
         phone: 3,
         wide: 5,
@@ -99,7 +104,11 @@ class MinePage extends StatelessWidget {
       showOptionCount: false,
     );
     if (value == null) return;
-    timer.setMinutes(value);
+    if (value < 0) {
+      timer.setEpisodeEnd();
+    } else {
+      timer.setMinutes(value);
+    }
   }
 
   String _clock(DateTime at) =>
@@ -110,11 +119,14 @@ class MinePage extends StatelessWidget {
       ListenableBuilder(
         listenable: SleepTimer.instance,
         builder: (context, _) {
-          final at = SleepTimer.instance.deadline;
+          final timer = SleepTimer.instance;
+          final at = timer.deadline;
           return SettingsTile(
             icon: Icons.bedtime_outlined,
             title: tr('定时关闭'),
-            subtitle: at == null
+            subtitle: timer.episodeEnd
+                ? tr('播完本集后自动暂停')
+                : at == null
                 ? tr('到达设定时间后自动暂停播放')
                 : tr('将于 {0} 自动暂停', [_clock(at)]),
             onTap: () => _openSleepTimer(context),

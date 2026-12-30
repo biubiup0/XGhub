@@ -62,6 +62,5 @@ class PlaybackLoader {
   Future<void> close() async {
     _closed = true;
     _generation++;
-    await repository.cancelPlayback();
   }
 }

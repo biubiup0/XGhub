@@ -26,10 +26,12 @@ class PlayerVideo extends StatelessWidget {
     required this.handle,
     required this.player,
     this.fit = VideoFit.auto,
+    this.orientationFill = false,
   });
   final PlaybackHandle handle;
   final Player player;
   final VideoFit fit;
+  final bool orientationFill;
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
@@ -66,18 +68,23 @@ class PlayerVideo extends StatelessWidget {
       return const ColoredBox(color: Colors.black);
     }
     final ratio = MediaQuery.devicePixelRatioOf(context);
-    return ColoredBox(
-      color: Colors.black,
-      child: StreamBuilder(
-        stream: player.stream.videoParams,
-        initialData: player.state.videoParams,
-        builder: (context, snapshot) => LayoutBuilder(
+    Widget layoutFor(Rect? rect) => StreamBuilder(
+      stream: player.stream.videoParams,
+      initialData: player.state.videoParams,
+      builder: (context, snapshot) {
+        final params = snapshot.requireData;
+        final source = _sourceSize(params, rect);
+        final effectiveFit = orientationFill && source != null
+            ? source.width >= source.height
+                  ? VideoFit.fitWidth
+                  : VideoFit.fitHeight
+            : fit;
+        return LayoutBuilder(
           builder: (context, constraints) {
             final box = constraints.biggest;
-            final source = videoDisplaySize(snapshot.requireData);
             final size = source == null || !box.isFinite || box.isEmpty
                 ? box
-                : fit.size(box, source, ratio);
+                : effectiveFit.size(box, source, ratio);
             final fits =
                 size.width <= box.width + 0.5 &&
                 size.height <= box.height + 0.5;
@@ -111,9 +118,25 @@ class PlayerVideo extends StatelessWidget {
               child: sized,
             );
           },
-        ),
-      ),
+        );
+      },
     );
+    return ColoredBox(
+      color: Colors.black,
+      child: controller == null
+          ? layoutFor(null)
+          : ValueListenableBuilder<Rect?>(
+              valueListenable: controller.rect,
+              builder: (context, rect, _) => layoutFor(rect),
+            ),
+    );
+  }
+
+  Size? _sourceSize(VideoParams params, Rect? rect) {
+    if (rect != null && rect.width > 1 && rect.height > 1) {
+      return Size(rect.width, rect.height);
+    }
+    return videoDisplaySize(params);
   }
 }
 

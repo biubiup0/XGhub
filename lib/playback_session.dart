@@ -21,6 +21,7 @@ import 'playback_loader.dart';
 import 'playback_preferences.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
+import 'sleep_timer.dart';
 
 final _mpvHardwareLog = RegExp(
   r'hwdec|videotoolbox|hardware decod|software decoding|CVOpenGLESTexture',
@@ -957,7 +958,7 @@ class PlaybackSession extends ChangeNotifier {
     final canAdvance =
         _foreground &&
         store.playbackPreferences.autoAdvance &&
-        !_sleepAtEpisodeEnd &&
+        !_sleepAtEndOfEpisode &&
         (hasNext || detail.nextSeason != null);
     if (!canAdvance) return;
     _outroAdvancing = true;
@@ -1067,7 +1068,7 @@ class PlaybackSession extends ChangeNotifier {
         _tracePreload('queue_retry_wait');
         return;
       }
-      if (_sleepAtEpisodeEnd || !preferences.autoAdvance) {
+      if (_sleepAtEndOfEpisode || !preferences.autoAdvance) {
         _dropQueuedNext();
         return;
       }
@@ -1164,19 +1165,28 @@ class PlaybackSession extends ChangeNotifier {
         ? position <= Duration.zero
         : position < duration - const Duration(seconds: 2)) {
       _queueRecovery('early_completion');
-    } else if (_foreground && autoAdvance && hasNext && !_sleepAtEpisodeEnd) {
+    } else if (_foreground && autoAdvance && hasNext && !_sleepAtEndOfEpisode) {
       unawaited(play(_index + 1));
     } else if (_foreground &&
         autoAdvance &&
-        !_sleepAtEpisodeEnd &&
+        !_sleepAtEndOfEpisode &&
         detail.nextSeason != null) {
       unawaited(_playNextSeason());
     } else {
+      if (SleepTimer.instance.episodeEnd) {
+        SleepTimer.instance.cancel();
+        _clearSleep();
+        stopPlaybackForTimer();
+        return;
+      }
       if (_sleepAtEpisodeEnd) _clearSleep();
       _stop();
       _notify();
     }
   }
+
+  bool get _sleepAtEndOfEpisode =>
+      _sleepAtEpisodeEnd || SleepTimer.instance.episodeEnd;
 
   void _stop() {
     _resumeAfterForeground = false;
@@ -1727,7 +1737,7 @@ class PlaybackSession extends ChangeNotifier {
     final queue = _queuePlayer;
     if (queue != null) {
       if (_queuedIndex >= 0 ||
-          _sleepAtEpisodeEnd ||
+          _sleepAtEndOfEpisode ||
           !store.playbackPreferences.autoAdvance ||
           !ready ||
           _openedIndex != _index) {

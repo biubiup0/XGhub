@@ -727,6 +727,7 @@ const englishTexts = <String, String>{
   '定时关闭': 'Sleep timer',
   '到达设定时间后自动暂停播放': 'Pause playback automatically at the set time',
   '将于 {0} 自动暂停': 'Auto-pause at {0}',
+  '播完本集后自动暂停': 'Pause automatically after this episode',
   '返回主页': 'Back to home',
   '已经是第一集': 'Already the first episode',
   '已经是最后一集': 'Already the last episode',
