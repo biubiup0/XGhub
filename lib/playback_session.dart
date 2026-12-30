@@ -140,11 +140,22 @@ class PlaybackSession extends ChangeNotifier {
       (_) => saveProgress(quiet: true),
     );
     if (Platform.isMacOS || Platform.isLinux) _exitTrackedSessions.add(this);
+    if (autoplay) _engagedSessions.add(this);
     unawaited(play(index, position: position, playWhenReady: autoplay));
   }
 
   static final _exitTrackedSessions = <PlaybackSession>{};
+  static final _engagedSessions = <PlaybackSession>{};
   Future<void>? _disposal;
+
+  static void stopPlaybackForTimer() {
+    for (final session in _engagedSessions.toList()) {
+      if (session._closed) continue;
+      session._clearSleep();
+      session._stop();
+      session._notify();
+    }
+  }
 
   static Future<void> disposeForAppExit() async {
     final deadline = DateTime.now().add(const Duration(seconds: 5));
@@ -1168,6 +1179,7 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   void _stop() {
+    _resumeAfterForeground = false;
     _playIntent = false;
     _syncHealthTimer();
     endBoost();
@@ -2035,6 +2047,7 @@ class PlaybackSession extends ChangeNotifier {
     if (!_usable) return;
     final wasEngaged = _engaged;
     _engaged = true;
+    _engagedSessions.add(this);
     if (index != _index ||
         (position - _requestedStart).abs() > .5 ||
         _error != null) {
@@ -2079,6 +2092,7 @@ class PlaybackSession extends ChangeNotifier {
   void activate() {
     if (_closed || _engaged) return;
     _engaged = true;
+    _engagedSessions.add(this);
     _resumeAfterForeground = false;
     _notify();
   }
@@ -2651,6 +2665,7 @@ class PlaybackSession extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposal != null) return;
+    _engagedSessions.remove(this);
     _disposal = _disposeSession();
     unawaited(_disposal);
     super.dispose();

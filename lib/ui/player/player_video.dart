@@ -16,6 +16,7 @@ import 'package:media_kit_video/src/utils/wakelock.dart';
 import '../../android_exo_player.dart';
 import '../../playback_preferences.dart';
 import '../../playback_session.dart';
+import '../../screen_awake.dart';
 import 'audio_artwork.dart';
 import 'playback_handle.dart';
 
@@ -36,9 +37,10 @@ class PlayerVideo extends StatelessWidget {
     initialData: player.state.tracks,
     builder: (context, snapshot) {
       final session = handle.session;
-      return session.audio || audioOnly(snapshot.requireData)
-          ? AudioArtwork(drama: session.detail.drama)
-          : _video(context);
+      if (session.audio || audioOnly(snapshot.requireData)) {
+        return AudioArtwork(drama: session.detail.drama);
+      }
+      return _PlaybackAwake(player: player, child: _video(context));
     },
   );
 
@@ -113,6 +115,81 @@ class PlayerVideo extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PlaybackAwake extends StatefulWidget {
+  const _PlaybackAwake({required this.player, required this.child});
+  final Player player;
+  final Widget child;
+
+  @override
+  State<_PlaybackAwake> createState() => _PlaybackAwakeState();
+}
+
+class _PlaybackAwakeState extends State<_PlaybackAwake>
+    with WidgetsBindingObserver {
+  StreamSubscription<bool>? _playing;
+  bool _isPlaying = false;
+  bool _holding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _listen();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_PlaybackAwake oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      _listen();
+      _sync();
+    }
+  }
+
+  void _listen() {
+    _playing?.cancel();
+    _isPlaying = widget.player.state.playing;
+    _playing = widget.player.stream.playing.listen((playing) {
+      _isPlaying = playing;
+      _sync();
+    });
+  }
+
+  void _sync() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final visible =
+        lifecycle == null ||
+        lifecycle == AppLifecycleState.resumed ||
+        lifecycle == AppLifecycleState.inactive;
+    final hold = _isPlaying && visible;
+    if (hold == _holding) return;
+    _holding = hold;
+    if (hold) {
+      ScreenAwake.acquire();
+    } else {
+      ScreenAwake.release();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _sync();
+
+  @override
+  void dispose() {
+    _playing?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    if (_holding) {
+      _holding = false;
+      ScreenAwake.release();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _ExoVideo extends StatefulWidget {

@@ -8,6 +8,7 @@ import '../../download_overview.dart';
 import '../../header_preferences.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../sleep_timer.dart';
 import '../app_scope.dart';
 import '../theme/app_theme.dart';
 import '../detail/detail_page.dart';
@@ -21,6 +22,7 @@ import '../widgets/drama_tile.dart';
 import '../widgets/frosted_header.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/page_header.dart';
+import '../widgets/choice_panel.dart';
 import '../widgets/group_card.dart';
 
 class MinePage extends StatelessWidget {
@@ -76,8 +78,49 @@ class MinePage extends StatelessWidget {
 
   void _openSettings(BuildContext context) => openSettings(context, store);
 
+  Future<void> _openSleepTimer(BuildContext context) async {
+    final timer = SleepTimer.instance;
+    final value = await showChoicePanel<int>(
+      context: context,
+      title: tr('定时关闭'),
+      options: [
+        ChoiceOption(0, tr('关闭')),
+        for (final minutes in const [15, 30, 60, 90])
+          ChoiceOption(minutes, tr('{0} 分钟', [minutes])),
+      ],
+      selected: timer.active ? timer.minutes : 0,
+      grid: const ChoiceGrid(
+        phone: 3,
+        wide: 5,
+        television: 3,
+        wideWidth: 480,
+        televisionWidth: 420,
+      ),
+      showOptionCount: false,
+    );
+    if (value == null) return;
+    timer.setMinutes(value);
+  }
+
+  String _clock(DateTime at) =>
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+
   Widget _entries(BuildContext context) => GroupCard(
     children: [
+      ListenableBuilder(
+        listenable: SleepTimer.instance,
+        builder: (context, _) {
+          final at = SleepTimer.instance.deadline;
+          return SettingsTile(
+            icon: Icons.bedtime_outlined,
+            title: tr('定时关闭'),
+            subtitle: at == null
+                ? tr('到达设定时间后自动暂停播放')
+                : tr('将于 {0} 自动暂停', [_clock(at)]),
+            onTap: () => _openSleepTimer(context),
+          );
+        },
+      ),
       if (store.canDownload)
         SettingsTile(
           icon: Icons.download_rounded,

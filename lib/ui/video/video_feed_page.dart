@@ -55,6 +55,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   String _preloadTargetId = '';
   int _preloadGeneration = 0;
   Timer? _preloadTimer;
+  StreamSubscription<bool>? _playingSub;
+  StreamSubscription<Duration>? _positionSub;
+  bool _videoStarted = false;
 
   @override
   void initState() {
@@ -207,6 +210,11 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   }
 
   void _dropHandle() {
+    _playingSub?.cancel();
+    _playingSub = null;
+    _positionSub?.cancel();
+    _positionSub = null;
+    _videoStarted = false;
     final handle = _handle;
     _handle = null;
     _openedId = '';
@@ -256,6 +264,29 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     handle.session.setForeground(
       _active && playerVisible(WidgetsBinding.instance.lifecycleState),
     );
+    _watchVideoStart(handle);
+  }
+
+  void _watchVideoStart(PlaybackHandle handle) {
+    _playingSub?.cancel();
+    _positionSub?.cancel();
+    _videoStarted = false;
+    final player = handle.session.player;
+    bool started() {
+      if (!mounted || _handle != handle) return true;
+      final state = player.state;
+      if (!state.playing || state.position <= Duration.zero) return false;
+      _playingSub?.cancel();
+      _playingSub = null;
+      _positionSub?.cancel();
+      _positionSub = null;
+      if (!_videoStarted) setState(() => _videoStarted = true);
+      return true;
+    }
+
+    if (started()) return;
+    _playingSub = player.stream.playing.listen((_) => started());
+    _positionSub = player.stream.position.listen((_) => started());
   }
 
   void _maybePreloadNext() {
@@ -509,10 +540,10 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     double bottom,
   ) {
     final session = handle?.session;
-    final ready = session?.ready ?? false;
+    final loading = handle == null || !_videoStarted;
     final errorText = _loadError ?? session?.error;
     final failed = active && errorText != null && errorText.isNotEmpty;
-    final busy = active && !failed && (_loading || (handle != null && !ready));
+    final busy = active && !failed && (_loading || loading);
     final label = _episodeLabel(drama, original, handle);
     return Stack(
       fit: StackFit.expand,
@@ -536,14 +567,19 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                         : VideoFit.fitHeight,
                   ),
                 ),
-              if (handle == null || !ready)
+              if (loading)
                 IgnorePointer(
-                  child: DramaCover(drama: original, radius: 0, details: false),
+                  child: DramaCover(
+                    drama: original,
+                    radius: 0,
+                    details: false,
+                    fit: BoxFit.fitWidth,
+                  ),
                 ),
             ],
           ),
         ),
-        if (!ready && _controlsVisible)
+        if (loading && _controlsVisible)
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(

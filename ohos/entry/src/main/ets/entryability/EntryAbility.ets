@@ -174,6 +174,9 @@ export default class EntryAbility extends FlutterAbility {
       case 'resetBrightness':
         this.resetBrightness(result);
         break;
+      case 'keepScreenOn':
+        this.setKeepScreenOn(call, result);
+        break;
       case 'volume':
         this.getVolume(result);
         break;
@@ -303,6 +306,23 @@ export default class EntryAbility extends FlutterAbility {
       const failure = error as BusinessError;
       console.error(`XGhub: reset brightness failed: ${failure.code} ${failure.message}`);
       result.error('brightness_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async setKeepScreenOn(call: MethodCall, result: MethodResult): Promise<void> {
+    try {
+      const enabled = call.argument('enabled') as boolean;
+      if (typeof enabled !== 'boolean') {
+        result.error('invalid_arg', 'Missing enabled value', null);
+        return;
+      }
+      const mainWindow = await window.getLastWindow(this.context);
+      await mainWindow.setWindowKeepScreenOn(enabled);
+      result.success(null);
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: set keep screen on failed: ${failure.code} ${failure.message}`);
+      result.error('keep_screen_on_failed', failure.message ?? String(error), null);
     }
   }
 

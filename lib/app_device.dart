@@ -245,6 +245,13 @@ class AppDevice {
       return null;
     }
   }
+
+  static Future<void> keepScreenOn(bool enabled) async {
+    if (defaultTargetPlatform != TargetPlatform.ohos) return;
+    try {
+      await channel.invokeMethod<void>('keepScreenOn', {'enabled': enabled});
+    } catch (_) {}
+  }
 }
 
 enum PlayerOrientation {
