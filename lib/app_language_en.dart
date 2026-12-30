@@ -729,7 +729,7 @@ const englishTexts = <String, String>{
   '定时停止 · 本集播完后暂停': 'Sleep timer · pause after this episode',
   '定时停止': 'Sleep timer',
   '定时停止 · {0} 暂停': 'Sleep timer · pause at {0}',
-  '定时关闭': 'Sleep timer',
+  '定时': 'Timer',
   '将于 {0} 退出': 'Exit at {0}',
   '播完本集后退出': 'Exit after this episode',
   '返回主页': 'Back to home',

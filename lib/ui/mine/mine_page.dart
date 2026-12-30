@@ -82,7 +82,7 @@ class MinePage extends StatelessWidget {
     final timer = SleepTimer.instance;
     final value = await showChoicePanel<int>(
       context: context,
-      title: tr('定时关闭'),
+      title: tr('定时'),
       options: [
         ChoiceOption(0, tr('关闭')),
         ChoiceOption(-1, tr('播完本集')),
@@ -123,7 +123,7 @@ class MinePage extends StatelessWidget {
           final at = timer.deadline;
           return SettingsTile(
             icon: Icons.bedtime_outlined,
-            title: tr('定时关闭'),
+            title: tr('定时'),
             subtitle: timer.episodeEnd
                 ? tr('播完本集后退出')
                 : at == null

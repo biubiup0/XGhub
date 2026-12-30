@@ -826,9 +826,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                     );
                   },
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 18),
                 _SearchAction(onPressed: () => unawaited(_openVideoSearch())),
-                const SizedBox(height: 14),
+                const SizedBox(height: 18),
                 _ClearAction(onPressed: () => _setControlsVisible(false)),
               ],
             ),
@@ -929,18 +929,22 @@ class _FavoriteAction extends StatelessWidget {
             followed ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             key: ValueKey(followed),
             color: followed ? const Color(0xFFFF4F6D) : Colors.white,
-            size: 30,
+            size: 28,
           ),
         ),
       ),
       const SizedBox(height: 2),
-      Text(
-        followed ? tr('已收藏') : tr('收藏'),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+      SizedBox(
+        width: 56,
+        child: Text(
+          followed ? tr('已收藏') : tr('收藏'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+          ),
         ),
       ),
     ],
@@ -965,13 +969,17 @@ class _ClearAction extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 2),
-      Text(
-        tr('清屏'),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+      SizedBox(
+        width: 56,
+        child: Text(
+          tr('清屏'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+          ),
         ),
       ),
     ],
@@ -992,13 +1000,17 @@ class _SearchAction extends StatelessWidget {
         child: const Icon(Icons.search_rounded, color: Colors.white, size: 28),
       ),
       const SizedBox(height: 2),
-      Text(
-        tr('搜索'),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+      SizedBox(
+        width: 56,
+        child: Text(
+          tr('搜索'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+          ),
         ),
       ),
     ],
