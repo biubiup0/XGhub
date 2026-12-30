@@ -242,13 +242,9 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
     _scheduleHide();
   }
 
-  void _toggleControls() {
-    if (_visible && !_pinned) {
-      _hideTimer?.cancel();
-      setState(() => _visible = false);
-    } else {
-      _show();
-    }
+  void _togglePlayback() {
+    _session.togglePlayback();
+    _show();
   }
 
   void _say(String text) {
@@ -306,7 +302,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       }
       return;
     }
-    _tapTimer = Timer(const Duration(milliseconds: 300), _toggleControls);
+    _tapTimer = Timer(const Duration(milliseconds: 300), _togglePlayback);
   }
 
   void _startStreak(int side) {

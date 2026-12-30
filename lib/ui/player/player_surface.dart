@@ -255,13 +255,9 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _scheduleHide();
   }
 
-  void _toggleControls() {
-    if (_visible && !_session.paused && _session.ready && !_session.stalled) {
-      _hideTimer?.cancel();
-      setState(() => _visible = false);
-    } else {
-      _show();
-    }
+  void _togglePlayback() {
+    _session.togglePlayback();
+    _show();
   }
 
   void _tapUp(TapUpDetails details, double width) {
@@ -287,7 +283,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
       }
       return;
     }
-    _tapTimer = Timer(const Duration(milliseconds: 300), _toggleControls);
+    _tapTimer = Timer(const Duration(milliseconds: 300), _togglePlayback);
   }
 
   void _wheel(PointerSignalEvent event) {
