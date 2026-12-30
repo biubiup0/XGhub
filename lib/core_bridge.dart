@@ -1493,6 +1493,8 @@ class NativeRepository extends AppRepository {
         '[Cover] fallback lookup finished ${drama.source}/${drama.id}: '
         '${candidates.length} candidates',
       );
+      final publicCover = await _loadPublicCover(drama, key);
+      if (publicCover != null) return publicCover;
       // Keep a completed lookup briefly so several cards for the same title do
       // not all send the same catalog search at once. A fresh lookup is allowed
       // after a few minutes for transient network failures.
@@ -1508,7 +1510,112 @@ class NativeRepository extends AppRepository {
   }
 
   Future<CoverAsset?> _loadCoverOverHttp(Drama drama, String key) async {
-    final uri = Uri.tryParse(drama.cover.trim());
+    final data = await _downloadHttpBytes(
+      drama.cover.trim(),
+      accept: 'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
+    );
+    if (data == null || !_looksLikeCoverImage(data)) return null;
+    return _rememberExternalCover(drama, key, data);
+  }
+
+  Future<CoverAsset?> _loadPublicCover(Drama drama, String key) async {
+    final query = groupDramaSeries([drama]).single.title.trim();
+    if (query.isEmpty) return null;
+    final uri = Uri.https('movie.douban.com', '/j/subject_suggest', {
+      'q': query,
+    });
+    final body = await _downloadHttpBytes(
+      uri.toString(),
+      referer: 'https://movie.douban.com/',
+      accept: 'application/json, text/plain, */*',
+      limit: 1 << 20,
+    );
+    if (body == null) return null;
+    List<dynamic> rows;
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      if (decoded is! List) return null;
+      rows = decoded;
+    } catch (_) {
+      return null;
+    }
+    final targetYear = _coverYear(drama);
+    final candidates = <({String image, int score})>[];
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final title = '${row['title'] ?? ''}'.trim();
+      final subtitle = '${row['sub_title'] ?? ''}'.trim();
+      var score = searchTitleScore(title, query);
+      if (subtitle.isNotEmpty) {
+        final alternate = searchTitleScore(subtitle, query);
+        if (alternate > score) score = alternate;
+      }
+      if (score < 40000) continue;
+      final year = '${row['year'] ?? ''}'.trim();
+      if (targetYear.isNotEmpty && year.isNotEmpty && year != targetYear) {
+        continue;
+      }
+      var image = '${row['img'] ?? ''}'.trim();
+      if (image.startsWith('//')) image = 'https:$image';
+      if (!image.startsWith('https://') && !image.startsWith('http://')) {
+        continue;
+      }
+      candidates.add((image: image, score: score));
+    }
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    for (final candidate in candidates.take(3)) {
+      final bytes = await _downloadHttpBytes(
+        candidate.image,
+        accept: 'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
+        referer: '${Uri.parse(candidate.image).origin}/',
+      );
+      if (bytes == null || !_looksLikeCoverImage(bytes)) continue;
+      return _rememberExternalCover(drama, key, bytes);
+    }
+    return null;
+  }
+
+  String _coverYear(Drama drama) {
+    final match = RegExp(r'(?:19|20)\d{2}').firstMatch(drama.onlineDate);
+    if (match != null) return match.group(0)!;
+    for (final tag in drama.tags) {
+      final found = RegExp(r'(?:19|20)\d{2}').firstMatch(tag);
+      if (found != null) return found.group(0)!;
+    }
+    return '';
+  }
+
+  bool _looksLikeCoverImage(Uint8List data) =>
+      data.length >= 6 &&
+      ((data[0] == 0x89 && data[1] == 0x50) ||
+          (data[0] == 0xff && data[1] == 0xd8) ||
+          (data[0] == 0x47 && data[1] == 0x49 && data[2] == 0x46));
+
+  Future<CoverAsset> _rememberExternalCover(
+    Drama drama,
+    String key,
+    Uint8List bytes,
+  ) async {
+    if (_isCoverIncognito(drama)) {
+      return CoverAsset.memory(_rememberMemoryCover(key, bytes));
+    }
+    try {
+      final directory = await getTemporaryDirectory();
+      final file = File(path.join(directory.path, 'cover-${key.hashCode}.img'));
+      await file.writeAsBytes(bytes, flush: true);
+      return CoverAsset.file(_rememberCover(key, file.path));
+    } catch (_) {
+      return CoverAsset.memory(_rememberMemoryCover(key, bytes));
+    }
+  }
+
+  Future<Uint8List?> _downloadHttpBytes(
+    String address, {
+    String accept = '*/*',
+    String? referer,
+    int limit = 20 << 20,
+  }) async {
+    final uri = Uri.tryParse(address.trim());
     if (uri == null ||
         !uri.hasAuthority ||
         (uri.scheme != 'https' && uri.scheme != 'http')) {
@@ -1525,11 +1632,8 @@ class NativeRepository extends AppRepository {
         'User-Agent',
         'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1',
       );
-      request.headers.set('Referer', '${uri.scheme}://${uri.authority}/');
-      request.headers.set(
-        'Accept',
-        'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
-      );
+      if (referer != null) request.headers.set('Referer', referer);
+      request.headers.set('Accept', accept);
       final response = await request.close().timeout(
         const Duration(seconds: 20),
       );
@@ -1540,18 +1644,9 @@ class NativeRepository extends AppRepository {
       final bytes = <int>[];
       await for (final chunk in response.timeout(const Duration(seconds: 20))) {
         bytes.addAll(chunk);
-        if (bytes.length > 20 << 20) return null;
+        if (bytes.length > limit) return null;
       }
-      if (bytes.isEmpty) return null;
-      final data = Uint8List.fromList(bytes);
-      if (!(data.length >= 6 &&
-          ((data[0] == 0x89 && data[1] == 0x50) ||
-              (data[0] == 0xff && data[1] == 0xd8) ||
-              data[0] == 0x47 && data[1] == 0x49 && data[2] == 0x46))) {
-        return null;
-      }
-      _rememberMemoryCover(key, data);
-      return CoverAsset.memory(data);
+      return bytes.isEmpty ? null : Uint8List.fromList(bytes);
     } catch (_) {
       return null;
     } finally {
