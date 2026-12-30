@@ -252,6 +252,16 @@ class AppDevice {
       await channel.invokeMethod<void>('keepScreenOn', {'enabled': enabled});
     } catch (_) {}
   }
+
+  static Future<void> exitApp() async {
+    await keepScreenOn(false);
+    if (defaultTargetPlatform == TargetPlatform.ohos) {
+      try {
+        await channel.invokeMethod<void>('exitApp');
+      } catch (_) {}
+    }
+    await SystemNavigator.pop();
+  }
 }
 
 enum PlayerOrientation {

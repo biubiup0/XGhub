@@ -125,10 +125,10 @@ class MinePage extends StatelessWidget {
             icon: Icons.bedtime_outlined,
             title: tr('定时关闭'),
             subtitle: timer.episodeEnd
-                ? tr('播完本集后自动暂停')
+                ? tr('播完本集后退出')
                 : at == null
-                ? tr('到达设定时间后自动暂停播放')
-                : tr('将于 {0} 自动暂停', [_clock(at)]),
+                ? null
+                : tr('将于 {0} 退出', [_clock(at)]),
             onTap: () => _openSleepTimer(context),
           );
         },

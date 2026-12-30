@@ -177,6 +177,9 @@ export default class EntryAbility extends FlutterAbility {
       case 'keepScreenOn':
         this.setKeepScreenOn(call, result);
         break;
+      case 'exitApp':
+        this.exitApp(result);
+        break;
       case 'volume':
         this.getVolume(result);
         break;
@@ -323,6 +326,17 @@ export default class EntryAbility extends FlutterAbility {
       const failure = error as BusinessError;
       console.error(`XGhub: set keep screen on failed: ${failure.code} ${failure.message}`);
       result.error('keep_screen_on_failed', failure.message ?? String(error), null);
+    }
+  }
+
+  private async exitApp(result: MethodResult): Promise<void> {
+    try {
+      result.success(null);
+      await this.context.terminateSelf();
+    } catch (error) {
+      const failure = error as BusinessError;
+      console.error(`XGhub: exit failed: ${failure.code} ${failure.message}`);
+      result.error('exit_failed', failure.message ?? String(error), null);
     }
   }
 

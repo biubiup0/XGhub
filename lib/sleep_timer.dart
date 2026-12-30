@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_device.dart';
 import 'playback_session.dart';
 
 class SleepTimer extends ChangeNotifier {
@@ -27,13 +28,7 @@ class SleepTimer extends ChangeNotifier {
       _minutes = minutes;
       final delay = Duration(minutes: minutes);
       _deadline = DateTime.now().add(delay);
-      _timer = Timer(delay, () {
-        _timer = null;
-        _deadline = null;
-        _minutes = 0;
-        PlaybackSession.stopPlaybackForTimer();
-        notifyListeners();
-      });
+      _timer = Timer(delay, _finishAndExit);
     }
     notifyListeners();
   }
@@ -48,4 +43,17 @@ class SleepTimer extends ChangeNotifier {
   }
 
   void cancel() => setMinutes(0);
+
+  void _finishAndExit() {
+    _timer?.cancel();
+    _timer = null;
+    _deadline = null;
+    _minutes = 0;
+    _episodeEnd = false;
+    notifyListeners();
+    PlaybackSession.stopPlaybackForTimer();
+    unawaited(AppDevice.exitApp());
+  }
+
+  void exitAfterEpisode() => _finishAndExit();
 }

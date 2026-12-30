@@ -1174,9 +1174,7 @@ class PlaybackSession extends ChangeNotifier {
       unawaited(_playNextSeason());
     } else {
       if (SleepTimer.instance.episodeEnd) {
-        SleepTimer.instance.cancel();
-        _clearSleep();
-        stopPlaybackForTimer();
+        SleepTimer.instance.exitAfterEpisode();
         return;
       }
       if (_sleepAtEpisodeEnd) _clearSleep();
