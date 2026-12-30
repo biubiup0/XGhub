@@ -26,6 +26,8 @@ class SwipeControls extends StatefulWidget {
     this.levels = false,
     this.episodes = false,
     this.axisLock = false,
+    this.seekTop = 0,
+    this.seekBottom = 1,
     required this.child,
   });
   final PlaybackSession session;
@@ -39,6 +41,8 @@ class SwipeControls extends StatefulWidget {
   final bool levels;
   final bool episodes;
   final bool axisLock;
+  final double seekTop;
+  final double seekBottom;
   final Widget child;
 
   @override
@@ -73,7 +77,10 @@ class _SwipeControlsState extends State<SwipeControls> {
 
   int get _seekTarget => (_seekFrom! + _seekOffset).round().clamp(0, _duration);
 
-  void _seekStart(DragStartDetails _) {
+  void _seekStart(DragStartDetails details) {
+    final height = context.size?.height ?? 0;
+    final y = height > 0 ? details.localPosition.dy / height : 0.0;
+    if (y < widget.seekTop || y > widget.seekBottom) return;
     if (!_session.ready || _duration <= 0) return;
     setState(() {
       _seekFrom = _session.player.state.position.inMilliseconds;
