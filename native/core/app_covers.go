@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image/gif"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -562,10 +564,11 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama LibraryDra
 				cache.entries[key] = current
 			}
 			cache.mu.Unlock()
-			if !force && age >= 0 && age < nativeCoverTTL {
+			if !force && age >= 0 && age < nativeCoverTTL &&
+				!nativeCoverPathIsGIF(filePath) {
 				return filePath, key, nil
 			}
-			if !force {
+			if !force && !nativeCoverPathIsGIF(filePath) {
 				fallback = filePath
 			}
 		} else {
@@ -597,10 +600,11 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama LibraryDra
 				cache.size += info.Size()
 			}
 			cache.mu.Unlock()
-			if !force && age >= 0 && age < nativeCoverTTL {
+			if !force && age >= 0 && age < nativeCoverTTL &&
+				!nativeCoverPathIsGIF(filePath) {
 				return filePath, key, nil
 			}
-			if !force {
+			if !force && !nativeCoverPathIsGIF(filePath) {
 				fallback = filePath
 			}
 			break
@@ -753,41 +757,74 @@ func (cache *nativeCoverCache) download(ctx context.Context, source, address, re
 		}
 		return client.Do(request)
 	}
-	response, err := do(referer)
+	fetch := func(useReferer string) (*http.Response, error) {
+		var response *http.Response
+		var err error
+		for attempt := 0; ; attempt++ {
+			response, err = do(useReferer)
+			transient := err != nil ||
+				(response != nil && isRetryableMediaStatus(response.StatusCode))
+			if !transient || attempt >= 2 || ctx.Err() != nil {
+				return response, err
+			}
+			if response != nil {
+				_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+				response.Body.Close()
+				response = nil
+			}
+			if !waitMediaRetry(ctx, 350*time.Millisecond) {
+				return nil, ctx.Err()
+			}
+		}
+	}
+	response, err := fetch(referer)
 	if err != nil {
 		if shouldResetOnTransportError(ctx, err) {
 			cache.downloader.resetClientConnections(cache.downloader.client)
 		}
 		return nil, err
 	}
+	failure := func(response *http.Response) error {
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 8<<10))
+		response.Body.Close()
+		reason := catalogResponseBlockReason(response, body)
+		if reason == "" {
+			text := strings.Join(strings.Fields(string(body)), " ")
+			if len(text) > 1200 {
+				text = text[:1200]
+			}
+			reason = text
+		}
+		if reason == "" {
+			return fmt.Errorf("海报请求失败：HTTP %d", response.StatusCode)
+		}
+		return fmt.Errorf("海报请求失败：HTTP %d：%s", response.StatusCode, reason)
+	}
 	if response.StatusCode != http.StatusOK {
 		status := response.StatusCode
-		response.Body.Close()
+		reasonError := failure(response)
 		// Some picture CDNs reject a source-site Referer even though the same
 		// image is available with its own origin as Referer. Retry only on
 		// authorization-style responses and keep the original cache key.
 		if status == http.StatusUnauthorized || status == http.StatusForbidden ||
 			status == http.StatusTeapot {
 			alt := coverOriginReferer(address)
-			if alt != "" && alt != referer {
-				response, err = do(alt)
-				if err != nil {
-					if shouldResetOnTransportError(ctx, err) {
-						cache.downloader.resetClientConnections(cache.downloader.client)
-					}
-					return nil, err
+			if alt == "" || alt == referer {
+				return nil, reasonError
+			}
+			response, err = fetch(alt)
+			if err != nil {
+				if shouldResetOnTransportError(ctx, err) {
+					cache.downloader.resetClientConnections(cache.downloader.client)
 				}
-			} else {
-				return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
+				return nil, err
+			}
+			if response.StatusCode != http.StatusOK {
+				return nil, failure(response)
 			}
 		} else {
-			return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
+			return nil, reasonError
 		}
-	}
-	if response.StatusCode != http.StatusOK {
-		status := response.StatusCode
-		response.Body.Close()
-		return nil, fmt.Errorf("海报请求失败：HTTP %d", status)
 	}
 	if response.ContentLength > nativeCoverMaxBytes {
 		response.Body.Close()
@@ -802,7 +839,7 @@ func (cache *nativeCoverCache) download(ctx context.Context, source, address, re
 		return nil, errors.New("海报文件过大")
 	}
 	if nativeIsCoverImage(data) {
-		return data, nil
+		return nativeStaticCoverImage(data), nil
 	}
 	decrypts, decryptErr := cache.coverDecryptRules(ctx, source, address)
 	data = nativeDecodeCoverWith(data, decrypts)
@@ -812,7 +849,7 @@ func (cache *nativeCoverCache) download(ctx context.Context, source, address, re
 		}
 		return nil, errors.New("站源未返回有效海报")
 	}
-	return data, nil
+	return nativeStaticCoverImage(data), nil
 }
 
 func coverOriginReferer(address string) string {
@@ -1094,6 +1131,38 @@ func nativeDecodeTextXORCover(data []byte) ([]byte, bool) {
 		Type:     "text-xor",
 		keyBytes: []byte{mask},
 	})
+}
+
+func nativeCoverPathIsGIF(filePath string) bool {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	var header [6]byte
+	if _, err := io.ReadFull(file, header[:]); err != nil {
+		return false
+	}
+	return string(header[:]) == "GIF87a" || string(header[:]) == "GIF89a"
+}
+
+// Covers are rendered in small static cards. Some sources return animated GIFs,
+// which can stall the OHOS image decoder when resized for a cover. Keep the
+// first frame as PNG so every cover takes the same reliable decoding path.
+func nativeStaticCoverImage(data []byte) []byte {
+	if !bytes.HasPrefix(data, []byte("GIF87a")) &&
+		!bytes.HasPrefix(data, []byte("GIF89a")) {
+		return data
+	}
+	decoded, err := gif.Decode(bytes.NewReader(data))
+	if err != nil {
+		return data
+	}
+	var output bytes.Buffer
+	if err := png.Encode(&output, decoded); err != nil {
+		return data
+	}
+	return output.Bytes()
 }
 
 func nativeIsCoverImage(data []byte) bool {

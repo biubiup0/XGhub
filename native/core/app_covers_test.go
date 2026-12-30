@@ -8,11 +8,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/gif"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -393,5 +397,37 @@ func TestCoverDownloadRetriesWithOriginRefererAfterForbidden(t *testing.T) {
 	}
 	if !bytes.Equal(got, png) {
 		t.Fatalf("cover bytes mismatch: got %d bytes, want %d", len(got), len(png))
+	}
+}
+
+func TestCoverDownloadRetriesTransientEOF(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		attempts++
+		if attempts == 1 {
+			panic(http.ErrAbortHandler)
+		}
+		_, _ = writer.Write([]byte("GIF89a" + strings.Repeat("x", 64)))
+	}))
+	defer server.Close()
+	cache := newNativeCoverCache(t.TempDir(), &Downloader{client: server.Client()})
+	data, err := cache.download(context.Background(), "zy360", server.URL+"/cover.gif", "https://360zyzz.com/")
+	if err != nil {
+		t.Fatalf("transient EOF should be retried: %v", err)
+	}
+	if attempts != 2 || !bytes.HasPrefix(data, []byte("GIF89a")) {
+		t.Fatalf("unexpected retry result: attempts=%d data=%q", attempts, data[:min(len(data), 16)])
+	}
+}
+
+func TestNativeStaticCoverImageConvertsGIF(t *testing.T) {
+	var source bytes.Buffer
+	palette := color.Palette{color.Black, color.White}
+	if err := gif.Encode(&source, image.NewPaletted(image.Rect(0, 0, 2, 3), palette), nil); err != nil {
+		t.Fatal(err)
+	}
+	converted := nativeStaticCoverImage(source.Bytes())
+	if !bytes.HasPrefix(converted, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
+		t.Fatalf("GIF cover was not converted to PNG: %x", converted[:min(len(converted), 16)])
 	}
 }

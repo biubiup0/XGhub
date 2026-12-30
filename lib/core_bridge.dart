@@ -1458,6 +1458,16 @@ class NativeRepository extends AppRepository {
     try {
       return await _loadCover(drama, key, force: force);
     } catch (error, stack) {
+      debugPrint(
+        '[Cover] load failed ${drama.source}/${drama.id} ${drama.cover}: $error',
+      );
+      final direct = await _loadCoverOverHttp(drama, key);
+      if (direct != null) {
+        debugPrint(
+          '[Cover] Dart HTTP fallback succeeded ${drama.source}/${drama.id}',
+        );
+        return direct;
+      }
       final lookupKey = '${drama.source}\u0000${drama.title}';
       late final Future<List<Drama>> lookup;
       lookup = _coverFallbackLookups[lookupKey] ??= _findCoverMatches(drama);
@@ -1479,6 +1489,10 @@ class NativeRepository extends AppRepository {
           return asset;
         } catch (_) {}
       }
+      debugPrint(
+        '[Cover] fallback lookup finished ${drama.source}/${drama.id}: '
+        '${candidates.length} candidates',
+      );
       // Keep a completed lookup briefly so several cards for the same title do
       // not all send the same catalog search at once. A fresh lookup is allowed
       // after a few minutes for transient network failures.
@@ -1490,6 +1504,58 @@ class NativeRepository extends AppRepository {
         });
       }
       Error.throwWithStackTrace(error, stack);
+    }
+  }
+
+  Future<CoverAsset?> _loadCoverOverHttp(Drama drama, String key) async {
+    final uri = Uri.tryParse(drama.cover.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return null;
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12)
+      ..idleTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 15));
+      request.headers.set(
+        'User-Agent',
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1',
+      );
+      request.headers.set('Referer', '${uri.scheme}://${uri.authority}/');
+      request.headers.set(
+        'Accept',
+        'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode != 200) {
+        await response.drain<void>().catchError((Object _) {});
+        return null;
+      }
+      final bytes = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 20))) {
+        bytes.addAll(chunk);
+        if (bytes.length > 20 << 20) return null;
+      }
+      if (bytes.isEmpty) return null;
+      final data = Uint8List.fromList(bytes);
+      if (!(data.length >= 6 &&
+          ((data[0] == 0x89 && data[1] == 0x50) ||
+              (data[0] == 0xff && data[1] == 0xd8) ||
+              data[0] == 0x47 && data[1] == 0x49 && data[2] == 0x46))) {
+        return null;
+      }
+      _rememberMemoryCover(key, data);
+      return CoverAsset.memory(data);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
     }
   }
 
