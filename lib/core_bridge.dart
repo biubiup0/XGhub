@@ -1468,6 +1468,13 @@ class NativeRepository extends AppRepository {
         );
         return direct;
       }
+      final proxied = await _loadProxyCover(drama, key);
+      if (proxied != null) {
+        debugPrint(
+          '[Cover] image proxy fallback succeeded ${drama.source}/${drama.id}',
+        );
+        return proxied;
+      }
       final lookupKey = '${drama.source}\u0000${drama.title}';
       late final Future<List<Drama>> lookup;
       lookup = _coverFallbackLookups[lookupKey] ??= _findCoverMatches(drama);
@@ -1513,6 +1520,22 @@ class NativeRepository extends AppRepository {
     final data = await _downloadHttpBytes(
       drama.cover.trim(),
       accept: 'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
+    );
+    if (data == null || !_looksLikeCoverImage(data)) return null;
+    return _rememberExternalCover(drama, key, data);
+  }
+
+  Future<CoverAsset?> _loadProxyCover(Drama drama, String key) async {
+    final original = drama.cover.trim();
+    if (original.isEmpty) return null;
+    final proxy = Uri.https('images.weserv.nl', '/', {
+      'url': original,
+      'output': 'jpg',
+    });
+    final data = await _downloadHttpBytes(
+      proxy.toString(),
+      accept: 'image/jpeg,image/*;q=0.8,*/*;q=0.5',
+      referer: 'https://images.weserv.nl/',
     );
     if (data == null || !_looksLikeCoverImage(data)) return null;
     return _rememberExternalCover(drama, key, data);
@@ -1564,11 +1587,22 @@ class NativeRepository extends AppRepository {
     }
     candidates.sort((a, b) => b.score.compareTo(a.score));
     for (final candidate in candidates.take(3)) {
-      final bytes = await _downloadHttpBytes(
+      var bytes = await _downloadHttpBytes(
         candidate.image,
         accept: 'image/webp,image/jpeg,image/png,image/gif,*/*;q=0.5',
         referer: '${Uri.parse(candidate.image).origin}/',
       );
+      if (bytes == null) {
+        final proxy = Uri.https('images.weserv.nl', '/', {
+          'url': candidate.image,
+          'output': 'jpg',
+        });
+        bytes = await _downloadHttpBytes(
+          proxy.toString(),
+          accept: 'image/jpeg,image/*;q=0.8,*/*;q=0.5',
+          referer: 'https://images.weserv.nl/',
+        );
+      }
       if (bytes == null || !_looksLikeCoverImage(bytes)) continue;
       return _rememberExternalCover(drama, key, bytes);
     }
