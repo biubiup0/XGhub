@@ -1385,6 +1385,7 @@ const englishTexts = <String, String>{
   '收藏': 'Favorite',
   '已收藏': 'Favorited',
   '取消收藏': 'Remove favorite',
+  '清屏': 'Clear screen',
   '没有可播放的视频': 'No videos to play',
   '没有可播放的集数': 'No playable episodes',
   '请先选择可用站源': 'Select an available source first',

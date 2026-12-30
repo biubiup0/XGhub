@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app_language.dart';
 import '../../core_bridge.dart';
 import '../../drama_feed.dart';
@@ -10,10 +12,12 @@ import '../../models.dart';
 import '../../playback_preferences.dart';
 import '../../source_catalog.dart';
 import '../app_scope.dart';
+import '../detail/detail_page.dart';
 import '../explore/source_actions.dart';
 import '../player/mini_player.dart';
 import '../player/playback_handle.dart';
 import '../player/player_video.dart';
+import '../player/swipe_controls.dart';
 import '../shell/app_shell.dart';
 import '../widgets/cover_image.dart';
 
@@ -43,6 +47,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   String? _loadError;
   Drama? _detailDrama;
   PlaybackHandle? _handle;
+  bool _controlsVisible = true;
+  bool _systemUiImmersive = false;
+  ValueNotifier<bool>? _immersive;
 
   @override
   void initState() {
@@ -54,6 +61,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _immersive = ShellBars.immersiveOf(context);
     final repository = AppScope.of(context).repository;
     if (!identical(repository, _repository) ||
         widget.store.source != _sourceId ||
@@ -76,8 +84,24 @@ class _VideoFeedPageState extends State<VideoFeedPage>
         _openingId = null;
         _loading = false;
         _handle?.session.setForeground(false);
+        if (!_controlsVisible || _systemUiImmersive) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _resetControlsAfterLeave();
+          });
+        }
       }
     }
+  }
+
+  void _resetControlsAfterLeave() {
+    if (!mounted || _active) return;
+    final immersive = _immersive;
+    if (immersive != null && immersive.value) immersive.value = false;
+    if (_systemUiImmersive) {
+      _systemUiImmersive = false;
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
   }
 
   @override
@@ -98,6 +122,9 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     _feed?.removeListener(_feedChanged);
     _feed?.dispose();
     _pages.dispose();
+    if (_systemUiImmersive) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     super.dispose();
   }
 
@@ -246,6 +273,32 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     if (mounted) setState(() {});
   }
 
+  void _setControlsVisible(bool visible) {
+    if (_controlsVisible == visible) return;
+    setState(() => _controlsVisible = visible);
+    final immersive = _immersive;
+    if (immersive != null) immersive.value = !visible;
+    if (_systemUiImmersive == !visible) return;
+    _systemUiImmersive = !visible;
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        visible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
+      ),
+    );
+  }
+
+  void _onSurfaceTap(PlaybackHandle? handle) {
+    if (!_controlsVisible) {
+      _setControlsVisible(true);
+      return;
+    }
+    handle?.session.togglePlayback();
+  }
+
+  void _openDetail(Drama drama) {
+    unawaited(openDramaDetail(context, widget.store, drama));
+  }
+
   Future<void> _toggleFavorite(Drama drama) async {
     try {
       await widget.store.toggleFavorite(drama);
@@ -298,7 +351,13 @@ class _VideoFeedPageState extends State<VideoFeedPage>
               );
             },
           ),
-          Positioned(top: 0, left: 0, right: 0, child: _topBar(context, safe)),
+          if (_controlsVisible)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _topBar(context, safe),
+            ),
         ],
       ),
     );
@@ -316,21 +375,29 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     final ready = session?.ready ?? false;
     final failed = active && _loadError != null;
     final busy = active && (_loading || (handle != null && !ready));
+    final label = _episodeLabel(drama, original, handle);
     return Stack(
       fit: StackFit.expand,
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: handle != null ? () => handle.session.togglePlayback() : null,
+          onTap: () => _onSurfaceTap(handle),
           child: handle != null
-              ? PlayerVideo(
-                  handle: handle,
-                  player: handle.session.player,
-                  fit: VideoFit.crop,
+              ? SwipeControls(
+                  session: handle.session,
+                  seekEnabled: true,
+                  levelsEnabled: false,
+                  child: PlayerVideo(
+                    handle: handle,
+                    player: handle.session.player,
+                    fit: handle.session.aspectRatio >= 1
+                        ? VideoFit.fitWidth
+                        : VideoFit.fitHeight,
+                  ),
                 )
               : DramaCover(drama: original, radius: 0, details: false),
         ),
-        if (!ready)
+        if (!ready && _controlsVisible)
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -359,7 +426,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
               child: CircularProgressIndicator(strokeWidth: 2.6),
             ),
           ),
-        if (failed)
+        if (failed && _controlsVisible)
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 34),
@@ -389,14 +456,17 @@ class _VideoFeedPageState extends State<VideoFeedPage>
               ),
             ),
           ),
-        if (active)
+        if (active && _controlsVisible)
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(18, 0, 88, bottom),
+            left: 18,
+            bottom: bottom,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, MediaQuery.sizeOf(context).width - 106),
+              ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _openDetail(drama),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -413,36 +483,47 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                         shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _episodeLabel(drama, original, handle),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFFE7E7EA),
-                        fontSize: 13,
-                        height: 1.35,
-                        shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                    if (label.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFFE7E7EA),
+                          fontSize: 13,
+                          height: 1.35,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 6),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
             ),
           ),
-        if (active)
+        if (active && _controlsVisible)
           Positioned(
             right: 10,
             bottom: bottom,
-            child: ListenableBuilder(
-              listenable: widget.store,
-              builder: (context, _) {
-                final followed = widget.store.isFavorite(drama.id);
-                return _FavoriteAction(
-                  followed: followed,
-                  onPressed: () => unawaited(_toggleFavorite(drama)),
-                );
-              },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListenableBuilder(
+                  listenable: widget.store,
+                  builder: (context, _) {
+                    final followed = widget.store.isFavorite(drama.id);
+                    return _FavoriteAction(
+                      followed: followed,
+                      onPressed: () => unawaited(_toggleFavorite(drama)),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+                _ClearAction(onPressed: () => _setControlsVisible(false)),
+              ],
             ),
           ),
       ],
@@ -458,6 +539,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
         drama.category,
       ].where((part) => part.isNotEmpty).join(' · ');
     }
+    if (session.detail.episodes.length <= 1) return '';
     return '${episode.label} · ${tr('共 {0} 集', [session.detail.episodes.length])}';
   }
 
@@ -566,6 +648,37 @@ class _FavoriteAction extends StatelessWidget {
       const SizedBox(height: 2),
       Text(
         followed ? tr('已收藏') : tr('收藏'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+        ),
+      ),
+    ],
+  );
+}
+
+class _ClearAction extends StatelessWidget {
+  const _ClearAction({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RoundAction(
+        tooltip: tr('清屏'),
+        onPressed: onPressed,
+        child: const Icon(
+          Icons.visibility_off_rounded,
+          color: Colors.white,
+          size: 28,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        tr('清屏'),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11,

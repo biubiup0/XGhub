@@ -79,12 +79,22 @@ class ShellForeground extends InheritedWidget {
 }
 
 class ShellBars extends InheritedWidget {
-  const ShellBars({super.key, required this.hidden, required super.child});
+  const ShellBars({
+    super.key,
+    required this.hidden,
+    this.immersive,
+    required super.child,
+  });
 
   final Animation<double> hidden;
+  final ValueNotifier<bool>? immersive;
+
+  static ValueNotifier<bool>? immersiveOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellBars>()?.immersive;
 
   @override
-  bool updateShouldNotify(ShellBars oldWidget) => hidden != oldWidget.hidden;
+  bool updateShouldNotify(ShellBars oldWidget) =>
+      hidden != oldWidget.hidden || immersive != oldWidget.immersive;
 }
 
 class SlideOnScroll extends StatelessWidget {
@@ -132,6 +142,7 @@ class AppShellState extends State<AppShell>
   final _pagesKey = GlobalKey();
   final _explore = GlobalKey<ExplorePageState>();
   late final _bars = AnimationController(vsync: this);
+  final _immersive = ValueNotifier<bool>(false);
   late var _tab = widget.store.canBrowse ? AppTab.explore : AppTab.follow;
   late final _visitedTabs = <AppTab>{_tab};
   var _headerFocused = false;
@@ -225,6 +236,7 @@ class AppShellState extends State<AppShell>
     _mineEntry.dispose();
     _header.dispose();
     _bars.dispose();
+    _immersive.dispose();
     _exitWindow?.cancel();
     _startupTimer?.cancel();
     _converter?.dispose();
@@ -249,6 +261,7 @@ class AppShellState extends State<AppShell>
 
   void _select(AppTab tab) {
     _settleBars(0);
+    _immersive.value = false;
     _visitedTabs.add(tab);
     setState(() => _tab = tab);
     if (tab == AppTab.follow) _followUpdater?.trigger();
@@ -457,6 +470,7 @@ class AppShellState extends State<AppShell>
           final dockPrefs = widget.store.dockPreferences;
           return ShellBars(
             hidden: _bars,
+            immersive: _immersive,
             child: Scaffold(
               extendBody: true,
               body: NotificationListener<ScrollNotification>(
@@ -470,6 +484,7 @@ class AppShellState extends State<AppShell>
                 covered: covered,
                 store: widget.store,
                 preferences: dockPrefs,
+                immersive: _immersive,
                 dockBuilder: (bottomInset) => NavigationDock(
                   translation: dockPrefs.autoHide ? _bars : null,
                   preferences: dockPrefs,
@@ -816,6 +831,7 @@ class _PhoneBottomBar extends StatelessWidget {
     required this.covered,
     required this.store,
     required this.preferences,
+    required this.immersive,
     required this.dockBuilder,
   });
 
@@ -823,6 +839,7 @@ class _PhoneBottomBar extends StatelessWidget {
   final bool covered;
   final LocalStore store;
   final DockPreferences preferences;
+  final ValueNotifier<bool> immersive;
   final Widget Function(double bottomInset) dockBuilder;
 
   @override
@@ -884,7 +901,7 @@ class _PhoneBottomBar extends StatelessWidget {
         },
       ),
     );
-    return ClipRect(
+    final bar = ClipRect(
       child: classic
           ? content
           : SafeArea(
@@ -894,6 +911,14 @@ class _PhoneBottomBar extends StatelessWidget {
               maintainBottomViewPadding: !keyboardOpen,
               child: content,
             ),
+    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: immersive,
+      child: bar,
+      builder: (context, hiddenByVideo, child) => IgnorePointer(
+        ignoring: hiddenByVideo,
+        child: Opacity(opacity: hiddenByVideo ? 0 : 1, child: child),
+      ),
     );
   }
 }
