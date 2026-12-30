@@ -1,0 +1,600 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import '../../app_language.dart';
+import '../../core_bridge.dart';
+import '../../drama_feed.dart';
+import '../../follow_state.dart';
+import '../../local_store.dart';
+import '../../models.dart';
+import '../../playback_preferences.dart';
+import '../../source_catalog.dart';
+import '../app_scope.dart';
+import '../explore/source_actions.dart';
+import '../player/mini_player.dart';
+import '../player/playback_handle.dart';
+import '../player/player_video.dart';
+import '../shell/app_shell.dart';
+import '../widgets/cover_image.dart';
+
+/// Full-screen, vertically swiped video recommendations.
+class VideoFeedPage extends StatefulWidget {
+  const VideoFeedPage({super.key, required this.store});
+  final LocalStore store;
+
+  @override
+  State<VideoFeedPage> createState() => _VideoFeedPageState();
+}
+
+class _VideoFeedPageState extends State<VideoFeedPage>
+    with WidgetsBindingObserver {
+  final _pages = PageController();
+  final _details = <String, DramaDetail>{};
+  AppRepository? _repository;
+  DramaFeed? _feed;
+  String _sourceId = '';
+  int _epoch = -1;
+  int _index = 0;
+  int _generation = 0;
+  bool _active = false;
+  bool _loading = false;
+  String? _openingId;
+  String _openedId = '';
+  String? _loadError;
+  Drama? _detailDrama;
+  PlaybackHandle? _handle;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.store.addListener(_storeChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final repository = AppScope.of(context).repository;
+    if (!identical(repository, _repository) ||
+        widget.store.source != _sourceId ||
+        widget.store.profileEpoch != _epoch) {
+      _syncSource(repository);
+    }
+    final active =
+        TickerMode.valuesOf(context).enabled && ShellForeground.of(context);
+    if (active != _active) {
+      _active = active;
+      if (active) {
+        _handle?.session.setForeground(
+          playerVisible(WidgetsBinding.instance.lifecycleState),
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _active) unawaited(_ensurePlayback());
+        });
+      } else {
+        _generation++;
+        _openingId = null;
+        _loading = false;
+        _handle?.session.setForeground(false);
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _handle?.session.setForeground(_active && playerVisible(state));
+    if (_active && playerVisible(state) && _handle == null) {
+      unawaited(_ensurePlayback());
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_storeChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    _generation++;
+    _dropHandle();
+    _feed?.removeListener(_feedChanged);
+    _feed?.dispose();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _storeChanged() {
+    if (!mounted) return;
+    if (widget.store.source == _sourceId &&
+        widget.store.profileEpoch == _epoch) {
+      return;
+    }
+    setState(() => _syncSource(_repository));
+  }
+
+  void _syncSource(AppRepository? repository) {
+    final previousSource = _sourceId;
+    _generation++;
+    _openingId = null;
+    _dropHandle();
+    _feed?.removeListener(_feedChanged);
+    _feed?.dispose();
+    _feed = null;
+    _index = 0;
+    _loading = false;
+    _loadError = null;
+    _detailDrama = null;
+    _epoch = widget.store.profileEpoch;
+    _sourceId = widget.store.source;
+    if (previousSource != _sourceId && _pages.hasClients) {
+      _pages.jumpToPage(0);
+    }
+    if (repository == null) return;
+    _repository = repository;
+    if (!widget.store.canBrowse || _sourceId.isEmpty) return;
+    final catalog = SourceCatalog(repository, SourceSite.byId(_sourceId));
+    final feed = DramaFeed(
+      cached: () => catalog.cached(CatalogCategory.all),
+      load: (page, force) =>
+          catalog.fetch(CatalogCategory.all, page: page, force: force),
+    );
+    _feed = feed;
+    feed.addListener(_feedChanged);
+    unawaited(feed.reload());
+  }
+
+  void _feedChanged() {
+    if (!mounted) return;
+    final feed = _feed;
+    if (feed == null) return;
+    final items = feed.items;
+    if (items.isNotEmpty && _index >= items.length) {
+      _index = items.length - 1;
+    }
+    setState(() {});
+    unawaited(_ensurePlayback());
+    _maybeLoadMore();
+  }
+
+  void _maybeLoadMore() {
+    final feed = _feed;
+    if (feed == null || !feed.canLoadMore) return;
+    final count = feed.items.length;
+    if (count > 0 && _index >= count - 3) unawaited(feed.loadMore());
+  }
+
+  void _onPageChanged(int index) {
+    final feed = _feed;
+    if (feed == null || index < 0 || index >= feed.items.length) return;
+    setState(() => _index = index);
+    unawaited(_ensurePlayback());
+    _maybeLoadMore();
+  }
+
+  void _dropHandle() {
+    final handle = _handle;
+    _handle = null;
+    _openedId = '';
+    if (handle == null) return;
+    handle.session.removeListener(_onSessionChanged);
+    handle.dispose();
+  }
+
+  Future<void> _ensurePlayback() async {
+    if (!mounted || !_active) return;
+    final repository = _repository;
+    final feed = _feed;
+    if (repository == null || feed == null || feed.items.isEmpty) return;
+    final index = _index.clamp(0, feed.items.length - 1);
+    final drama = feed.items[index];
+    if (_openedId == drama.id && _handle != null) return;
+    if (_openingId == drama.id) return;
+    _openingId = drama.id;
+    final generation = ++_generation;
+    _dropHandle();
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _detailDrama = null;
+    });
+    try {
+      final detail = _details[drama.id] ??= await repository.detail(drama);
+      if (!mounted || generation != _generation || !_active) return;
+      if (detail.episodes.isEmpty) {
+        throw StateError(tr('没有可播放的集数'));
+      }
+      final watch = widget.store.watched(detail.drama.id);
+      final episodeIndex = resumeEpisodeIndex(detail.episodes, watch);
+      final episode = detail.episodes[episodeIndex];
+      final position =
+          watch != null && watch.episode == episode.number && !watch.finished
+          ? watch.position
+          : 0.0;
+      AppScope.of(context).backgroundPlayback?.stop();
+      final handle = PlaybackHandle(
+        repository: repository,
+        store: widget.store,
+        detail: detail,
+        index: episodeIndex,
+        position: position,
+        autoplay:
+            _active && playerVisible(WidgetsBinding.instance.lifecycleState),
+        preopen: false,
+      );
+      if (!mounted || generation != _generation) {
+        handle.dispose();
+        return;
+      }
+      _handle = handle;
+      _openedId = drama.id;
+      _openingId = null;
+      _detailDrama = detail.drama;
+      handle.session.addListener(_onSessionChanged);
+      handle.session.setForeground(
+        _active && playerVisible(WidgetsBinding.instance.lifecycleState),
+      );
+      setState(() => _loading = false);
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      _openingId = null;
+      setState(() {
+        _loading = false;
+        _loadError = error is AppFailure ? error.message : '$error';
+      });
+    }
+  }
+
+  void _onSessionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleFavorite(Drama drama) async {
+    try {
+      await widget.store.toggleFavorite(drama);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = _feed;
+    final items = feed?.items ?? const <Drama>[];
+    if (items.isEmpty) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(child: _emptyState(context)),
+      );
+    }
+    final safe = MediaQuery.paddingOf(context);
+    final bottom = safe.bottom + 94;
+    final index = _index.clamp(0, items.length - 1);
+    final length = items.length;
+    final activeDrama = _detailDrama ?? items[index];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            controller: _pages,
+            scrollDirection: Axis.vertical,
+            onPageChanged: _onPageChanged,
+            itemCount: length,
+            itemBuilder: (context, page) {
+              final active = page == index;
+              final drama = active ? activeDrama : items[page];
+              final handle = active && _openedId == items[page].id
+                  ? _handle
+                  : null;
+              return _slide(
+                context,
+                drama,
+                items[page],
+                active,
+                handle,
+                bottom,
+              );
+            },
+          ),
+          Positioned(top: 0, left: 0, right: 0, child: _topBar(context, safe)),
+        ],
+      ),
+    );
+  }
+
+  Widget _slide(
+    BuildContext context,
+    Drama drama,
+    Drama original,
+    bool active,
+    PlaybackHandle? handle,
+    double bottom,
+  ) {
+    final session = handle?.session;
+    final ready = session?.ready ?? false;
+    final failed = active && _loadError != null;
+    final busy = active && (_loading || (handle != null && !ready));
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: handle != null ? () => handle.session.togglePlayback() : null,
+          child: handle != null
+              ? PlayerVideo(
+                  handle: handle,
+                  player: handle.session.player,
+                  fit: VideoFit.crop,
+                )
+              : DramaCover(drama: original, radius: 0, details: false),
+        ),
+        if (!ready)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(
+                    alpha: handle == null ? .25 : .18,
+                  ),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x88000000),
+                      Color(0x00000000),
+                      Color(0xBB000000),
+                    ],
+                    stops: [0, .42, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (busy)
+          const Center(
+            child: SizedBox.square(
+              dimension: 30,
+              child: CircularProgressIndicator(strokeWidth: 2.6),
+            ),
+          ),
+        if (failed)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 34),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: Colors.white,
+                    size: 34,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _loadError!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, height: 1.4),
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () {
+                      _openingId = null;
+                      unawaited(_ensurePlayback());
+                    },
+                    child: Text(tr('重试')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (active)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(18, 0, 88, bottom),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      drama.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _episodeLabel(drama, original, handle),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFE7E7EA),
+                        fontSize: 13,
+                        height: 1.35,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (active)
+          Positioned(
+            right: 10,
+            bottom: bottom,
+            child: ListenableBuilder(
+              listenable: widget.store,
+              builder: (context, _) {
+                final followed = widget.store.isFavorite(drama.id);
+                return _FavoriteAction(
+                  followed: followed,
+                  onPressed: () => unawaited(_toggleFavorite(drama)),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _episodeLabel(Drama drama, Drama original, PlaybackHandle? handle) {
+    final session = handle?.session;
+    final episode = session?.episode;
+    if (episode == null || session!.detail.episodes.isEmpty) {
+      return [
+        SourceSite.byId(drama.source).name,
+        drama.category,
+      ].where((part) => part.isNotEmpty).join(' · ');
+    }
+    return '${episode.label} · ${tr('共 {0} 集', [session.detail.episodes.length])}';
+  }
+
+  Widget _topBar(BuildContext context, EdgeInsets safe) {
+    final source = SourceSite.byId(widget.store.source);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, safe.top + 10, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              source.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+              ),
+            ),
+          ),
+          _RoundAction(
+            tooltip: tr('搜索'),
+            onPressed: () =>
+                unawaited(openSearch(context, widget.store, source)),
+            child: const Icon(
+              Icons.search_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+          _RoundAction(
+            tooltip: tr('切换站源'),
+            onPressed: () => unawaited(pickSource(context, widget.store)),
+            child: const Icon(
+              Icons.swap_horiz_rounded,
+              color: Colors.white,
+              size: 25,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    final feed = _feed;
+    if (!widget.store.canBrowse || widget.store.source.isEmpty) {
+      return _message(context, tr('请先选择可用站源'));
+    }
+    if (feed == null || feed.loading || _loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return _message(
+      context,
+      feed.error.isNotEmpty ? feed.error : tr('没有可播放的视频'),
+      onRetry: () => unawaited(feed.reload(force: true)),
+    );
+  }
+
+  Widget _message(BuildContext context, String text, {VoidCallback? onRetry}) =>
+      Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.movie_outlined, color: Colors.white70, size: 40),
+              const SizedBox(height: 14),
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, height: 1.5),
+              ),
+              if (onRetry != null)
+                TextButton(onPressed: onRetry, child: Text(tr('重试'))),
+            ],
+          ),
+        ),
+      );
+}
+
+class _FavoriteAction extends StatelessWidget {
+  const _FavoriteAction({required this.followed, required this.onPressed});
+  final bool followed;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RoundAction(
+        tooltip: followed ? tr('取消收藏') : tr('收藏'),
+        onPressed: onPressed,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 160),
+          child: Icon(
+            followed ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            key: ValueKey(followed),
+            color: followed ? const Color(0xFFFF4F6D) : Colors.white,
+            size: 30,
+          ),
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        followed ? tr('已收藏') : tr('收藏'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+        ),
+      ),
+    ],
+  );
+}
+
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.black.withValues(alpha: .36),
+      foregroundColor: Colors.white,
+    ),
+    icon: child,
+  );
+}

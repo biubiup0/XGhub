@@ -1381,4 +1381,11 @@ const englishTexts = <String, String>{
   '无法使用指纹验证，请输入管理员密码':
       'Fingerprint verification is unavailable. Enter the administrator password.',
   '最近使用': 'Recently used',
+  '视频': 'Video',
+  '收藏': 'Favorite',
+  '已收藏': 'Favorited',
+  '取消收藏': 'Remove favorite',
+  '没有可播放的视频': 'No videos to play',
+  '没有可播放的集数': 'No playable episodes',
+  '请先选择可用站源': 'Select an available source first',
 };

@@ -258,6 +258,13 @@ class ExplorePageState extends State<ExplorePage> {
                 ),
           ],
           actions: [
+            if (form == FormFactor.phone || form == FormFactor.pad)
+              BarButton(
+                appearance: BarAppearance.plain,
+                icon: Icons.search_rounded,
+                tooltip: tr('搜索'),
+                onPressed: () => openSearch(context, widget.store, source),
+              ),
             if (desktop)
               BarButton(
                 appearance: BarAppearance.plain,

@@ -24,7 +24,7 @@ import '../explore/source_actions.dart';
 import '../follow/follow_page.dart';
 import '../mine/mine_page.dart';
 import '../player/docked_playback_bar.dart';
-import '../search/search_page.dart';
+import '../video/video_feed_page.dart';
 import '../update_prompt.dart';
 import '../modules/module_install.dart';
 import 'navigation_dock.dart';
@@ -37,7 +37,7 @@ import '../widgets/source_bar.dart';
 enum AppTab {
   explore('发现', Icons.explore_outlined, Icons.explore),
   follow('追剧', Icons.bookmark_border_rounded, Icons.bookmark_rounded),
-  search('搜索', Icons.search_rounded, Icons.search_rounded),
+  video('视频', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
   mine('我的', Icons.person_outline_rounded, Icons.person_rounded);
 
   const AppTab(this._label, this.icon, this.selectedIcon);
@@ -238,8 +238,10 @@ class AppShellState extends State<AppShell>
     for (final tab in AppTab.values)
       if (switch (tab) {
         AppTab.explore => widget.store.canBrowse,
-        AppTab.search =>
-          widget.store.canBrowse && widget.store.source.isNotEmpty,
+        AppTab.video =>
+          widget.store.canBrowse &&
+              widget.store.source.isNotEmpty &&
+              AppScope.formFactorOf(context) != FormFactor.television,
         AppTab.follow || AppTab.mine => true,
       })
         tab,
@@ -371,10 +373,9 @@ class AppShellState extends State<AppShell>
       entryFocus: _followEntry,
       onExitUp: _tabFocus[AppTab.follow.index].requestFocus,
     ),
-    AppTab.search => SearchPage(
-      key: ValueKey('search-${widget.store.source}'),
+    AppTab.video => VideoFeedPage(
+      key: ValueKey('video-feed-${widget.store.source}'),
       store: widget.store,
-      source: SourceSite.byId(widget.store.source),
     ),
     AppTab.mine => MinePage(
       store: widget.store,
@@ -415,21 +416,25 @@ class AppShellState extends State<AppShell>
                 !_visitedTabs.contains(tab))
               const SizedBox.shrink()
             else
-              _FreezeOffstage(
-                frozen: tab != _tab,
-                child: Navigator(
-                  key: _navigators[tab.index],
-                  routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
-                  routeDirectionalTraversalEdgeBehavior:
-                      TraversalEdgeBehavior.parentScope,
-                  onGenerateInitialRoutes: (_, _) => [
-                    MaterialPageRoute<void>(
-                      builder: (_) => PrimaryScrollController(
-                        controller: _tabScrolls[tab.index],
-                        child: _root(tab),
+              TickerMode(
+                enabled: tab == _tab,
+                child: _FreezeOffstage(
+                  frozen: tab != _tab,
+                  child: Navigator(
+                    key: _navigators[tab.index],
+                    routeTraversalEdgeBehavior:
+                        TraversalEdgeBehavior.parentScope,
+                    routeDirectionalTraversalEdgeBehavior:
+                        TraversalEdgeBehavior.parentScope,
+                    onGenerateInitialRoutes: (_, _) => [
+                      MaterialPageRoute<void>(
+                        builder: (_) => PrimaryScrollController(
+                          controller: _tabScrolls[tab.index],
+                          child: _root(tab),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
         ],
@@ -455,7 +460,9 @@ class AppShellState extends State<AppShell>
             child: Scaffold(
               extendBody: true,
               body: NotificationListener<ScrollNotification>(
-                onNotification: foreground && !covered ? _scrolled : null,
+                onNotification: foreground && !covered && _tab != AppTab.video
+                    ? _scrolled
+                    : null,
                 child: pages,
               ),
               bottomNavigationBar: _PhoneBottomBar(
@@ -507,7 +514,7 @@ class AppShellState extends State<AppShell>
                         final entry = switch (_tab) {
                           AppTab.follow => _followEntry,
                           AppTab.mine => _mineEntry,
-                          AppTab.explore || AppTab.search => null,
+                          AppTab.explore || AppTab.video => null,
                         };
                         if (event is KeyUpEvent ||
                             event.logicalKey != LogicalKeyboardKey.arrowDown ||
