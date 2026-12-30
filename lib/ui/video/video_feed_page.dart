@@ -9,16 +9,17 @@ import '../../drama_feed.dart';
 import '../../follow_state.dart';
 import '../../local_store.dart';
 import '../../models.dart';
+import '../../search_ranking.dart';
 import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
-import '../explore/source_actions.dart';
 import '../player/mini_player.dart';
 import '../player/playback_handle.dart';
 import '../player/player_video.dart';
 import '../player/swipe_controls.dart';
 import '../shell/app_shell.dart';
 import '../widgets/cover_image.dart';
+import 'video_search_sheet.dart';
 
 /// Full-screen, vertically swiped video recommendations.
 class VideoFeedPage extends StatefulWidget {
@@ -36,6 +37,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
   AppRepository? _repository;
   DramaFeed? _feed;
   String _sourceId = '';
+  String _searchQuery = '';
   int _epoch = -1;
   int _index = 0;
   int _generation = 0;
@@ -161,6 +163,7 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     _loading = false;
     _loadError = null;
     _detailDrama = null;
+    _searchQuery = '';
     _epoch = widget.store.profileEpoch;
     _sourceId = widget.store.source;
     if (previousSource != _sourceId && _pages.hasClients) {
@@ -169,15 +172,105 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     if (repository == null) return;
     _repository = repository;
     if (!widget.store.canBrowse || _sourceId.isEmpty) return;
+    _installFeed(
+      _recommendationFeed(repository),
+      searchQuery: '',
+      resetPage: false,
+    );
+  }
+
+  DramaFeed _recommendationFeed(AppRepository repository) {
+    final catalog = SourceCatalog(repository, SourceSite.byId(_sourceId));
+    final random = math.Random();
+    CatalogPage ordered(CatalogPage page) {
+      final items = List<Drama>.of(page.items)..shuffle(random);
+      final watched = {
+        for (final entry in widget.store.history) entry.drama.id,
+      };
+      final unseen = <Drama>[];
+      final seen = <Drama>[];
+      for (final drama in items) {
+        (watched.contains(drama.id) ? seen : unseen).add(drama);
+      }
+      return CatalogPage(
+        [...unseen, ...seen],
+        hasMore: page.hasMore,
+        warning: page.warning,
+        page: page.page,
+        fresh: page.fresh,
+      );
+    }
+
+    return DramaFeed(
+      cached: () async => ordered(await catalog.cached(CatalogCategory.all)),
+      load: (page, force) async => ordered(
+        await catalog.fetch(CatalogCategory.all, page: page, force: force),
+      ),
+    );
+  }
+
+  void _installFeed(
+    DramaFeed feed, {
+    required String searchQuery,
+    required bool resetPage,
+  }) {
+    _generation++;
+    _openingId = null;
+    _cancelPreload();
+    _dropHandle();
+    _feed?.removeListener(_feedChanged);
+    _feed?.dispose();
+    _feed = feed;
+    _searchQuery = searchQuery;
+    _index = 0;
+    _loading = false;
+    _loadError = null;
+    _detailDrama = null;
+    feed.addListener(_feedChanged);
+    if (resetPage && _pages.hasClients) _pages.jumpToPage(0);
+    unawaited(feed.reload());
+  }
+
+  Future<void> _openVideoSearch() async {
+    final query = await showVideoSearchSheet(
+      context,
+      initialQuery: _searchQuery,
+    );
+    if (!mounted || query == null) return;
+    _searchVideos(query);
+  }
+
+  void _searchVideos(String query) {
+    final q = query.trim();
+    final repository = _repository;
+    if (repository == null) return;
+    if (q.isEmpty) {
+      _installFeed(
+        _recommendationFeed(repository),
+        searchQuery: '',
+        resetPage: true,
+      );
+      return;
+    }
     final catalog = SourceCatalog(repository, SourceSite.byId(_sourceId));
     final feed = DramaFeed(
-      cached: () => catalog.cached(CatalogCategory.all),
-      load: (page, force) =>
-          catalog.fetch(CatalogCategory.all, page: page, force: force),
+      load: (page, _) async {
+        final result = await catalog.search(q, page: page);
+        final items = rankSearchResults(
+          result.items,
+          q,
+          (drama) => [drama.title],
+        );
+        return CatalogPage(
+          items,
+          hasMore: result.hasMore,
+          warning: result.warning,
+          page: result.page,
+          fresh: result.fresh,
+        );
+      },
     );
-    _feed = feed;
-    feed.addListener(_feedChanged);
-    unawaited(feed.reload());
+    _installFeed(feed, searchQuery: q, resetPage: true);
   }
 
   void _feedChanged() {
@@ -538,13 +631,6 @@ class _VideoFeedPageState extends State<VideoFeedPage>
               );
             },
           ),
-          if (_controlsVisible)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _topBar(context, safe),
-            ),
         ],
       ),
     );
@@ -640,12 +726,12 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                   shape: BoxShape.circle,
                 ),
                 child: SizedBox(
-                  width: 88,
-                  height: 88,
+                  width: 60,
+                  height: 60,
                   child: Icon(
-                    Icons.pause_rounded,
+                    Icons.play_arrow_rounded,
                     color: Colors.white,
-                    size: 52,
+                    size: 36,
                   ),
                 ),
               ),
@@ -741,6 +827,8 @@ class _VideoFeedPageState extends State<VideoFeedPage>
                   },
                 ),
                 const SizedBox(height: 14),
+                _SearchAction(onPressed: () => unawaited(_openVideoSearch())),
+                const SizedBox(height: 14),
                 _ClearAction(onPressed: () => _setControlsVisible(false)),
               ],
             ),
@@ -762,49 +850,6 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     return '${episode.label} · ${tr('共 {0} 集', [session.detail.episodes.length])}';
   }
 
-  Widget _topBar(BuildContext context, EdgeInsets safe) {
-    final source = SourceSite.byId(widget.store.source);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, safe.top + 10, 8, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              source.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
-              ),
-            ),
-          ),
-          _RoundAction(
-            tooltip: tr('搜索'),
-            onPressed: () =>
-                unawaited(openSearch(context, widget.store, source)),
-            child: const Icon(
-              Icons.search_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          _RoundAction(
-            tooltip: tr('切换站源'),
-            onPressed: () => unawaited(pickSource(context, widget.store)),
-            child: const Icon(
-              Icons.swap_horiz_rounded,
-              color: Colors.white,
-              size: 25,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _emptyState(BuildContext context) {
     final feed = _feed;
     if (!widget.store.canBrowse || widget.store.source.isEmpty) {
@@ -815,31 +860,55 @@ class _VideoFeedPageState extends State<VideoFeedPage>
     }
     return _message(
       context,
-      feed.error.isNotEmpty ? feed.error : tr('没有可播放的视频'),
+      feed.error.isNotEmpty
+          ? feed.error
+          : _searchQuery.isNotEmpty
+          ? tr('没有找到相关视频')
+          : tr('没有可播放的视频'),
       onRetry: () => unawaited(feed.reload(force: true)),
+      secondary: _searchQuery.isEmpty
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () => unawaited(_openVideoSearch()),
+                  child: Text(tr('重新搜索')),
+                ),
+                TextButton(
+                  onPressed: () => _searchVideos(''),
+                  child: Text(tr('返回推荐')),
+                ),
+              ],
+            ),
     );
   }
 
-  Widget _message(BuildContext context, String text, {VoidCallback? onRetry}) =>
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.movie_outlined, color: Colors.white70, size: 40),
-              const SizedBox(height: 14),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, height: 1.5),
-              ),
-              if (onRetry != null)
-                TextButton(onPressed: onRetry, child: Text(tr('重试'))),
-            ],
+  Widget _message(
+    BuildContext context,
+    String text, {
+    VoidCallback? onRetry,
+    Widget? secondary,
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.movie_outlined, color: Colors.white70, size: 40),
+          const SizedBox(height: 14),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, height: 1.5),
           ),
-        ),
-      );
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: Text(tr('重试'))),
+          ?secondary,
+        ],
+      ),
+    ),
+  );
 }
 
 class _FavoriteAction extends StatelessWidget {
@@ -898,6 +967,33 @@ class _ClearAction extends StatelessWidget {
       const SizedBox(height: 2),
       Text(
         tr('清屏'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+        ),
+      ),
+    ],
+  );
+}
+
+class _SearchAction extends StatelessWidget {
+  const _SearchAction({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RoundAction(
+        tooltip: tr('搜索'),
+        onPressed: onPressed,
+        child: const Icon(Icons.search_rounded, color: Colors.white, size: 28),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        tr('搜索'),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11,
