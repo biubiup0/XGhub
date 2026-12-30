@@ -671,7 +671,7 @@ func (cache *nativeCoverCache) writeCoverFile(filePath string, data []byte) erro
 }
 
 func (cache *nativeCoverCache) fetch(key, source string, drama LibraryDrama, referer, fallback string, call *nativeCoverCall) {
-	ctx, cancel := context.WithTimeout(withProxySource(context.Background(), source), 25*time.Second)
+	ctx, cancel := context.WithTimeout(withProxySource(context.Background(), source), 8*time.Second)
 	defer cancel()
 	var data []byte
 	var err error

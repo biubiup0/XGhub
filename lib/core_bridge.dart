@@ -1450,44 +1450,103 @@ class NativeRepository extends AppRepository {
     return future;
   }
 
+  static final _proxyFirstCoverHosts = <String>{
+    'static.iyf.tv',
+    'img.gagaoolala.com',
+    'oss.ypggb.com',
+    'cdn.www.cineplay.co.kr',
+    'external-preview.redd.it',
+  };
+
+  String _coverHost(Drama drama) =>
+      Uri.tryParse(drama.cover.trim())?.host.toLowerCase() ?? '';
+
+  bool _preferCoverProxy(String host) =>
+      host.isNotEmpty &&
+      _proxyFirstCoverHosts.any(
+        (item) => host == item || host.endsWith('.$item'),
+      );
+
+  Future<CoverAsset?> _firstCoverWithin(
+    List<Future<CoverAsset?>> attempts,
+    Duration limit,
+  ) {
+    if (attempts.isEmpty) return Future.value(null);
+    final result = Completer<CoverAsset?>();
+    var pending = attempts.length;
+    for (final attempt in attempts) {
+      attempt
+          .then((asset) {
+            if (asset != null && !result.isCompleted) result.complete(asset);
+          }, onError: (Object _, StackTrace _) {})
+          .whenComplete(() {
+            pending--;
+            if (pending == 0 && !result.isCompleted) result.complete(null);
+          });
+    }
+    return result.future.timeout(limit, onTimeout: () => null);
+  }
+
   Future<CoverAsset> _loadCoverWithFallback(
     Drama drama,
     String key, {
     bool force = false,
   }) async {
+    final host = _coverHost(drama);
+    if (_preferCoverProxy(host)) {
+      final quick = await _firstCoverWithin(<Future<CoverAsset?>>[
+        _loadProxyCover(drama, key),
+        _loadCoverOverHttp(drama, key),
+        _loadPublicCover(drama, key),
+      ], const Duration(seconds: 4));
+      if (quick != null) {
+        debugPrint(
+          '[Cover] fast fallback resolved ${drama.source}/${drama.id}',
+        );
+        return quick;
+      }
+    }
     try {
-      return await _loadCover(drama, key, force: force);
+      return await _loadCover(
+        drama,
+        key,
+        force: force,
+      ).timeout(const Duration(seconds: 10));
     } catch (error, stack) {
       debugPrint(
         '[Cover] load failed ${drama.source}/${drama.id} ${drama.cover}: $error',
       );
-      final direct = await _loadCoverOverHttp(drama, key);
-      if (direct != null) {
+      if (host.isNotEmpty) _proxyFirstCoverHosts.add(host);
+      final quick = await _firstCoverWithin(<Future<CoverAsset?>>[
+        _loadCoverOverHttp(drama, key),
+        _loadProxyCover(drama, key),
+        _loadPublicCover(drama, key),
+      ], const Duration(seconds: 5));
+      if (quick != null) {
         debugPrint(
-          '[Cover] Dart HTTP fallback succeeded ${drama.source}/${drama.id}',
+          '[Cover] concurrent fallback resolved ${drama.source}/${drama.id}',
         );
-        return direct;
-      }
-      final proxied = await _loadProxyCover(drama, key);
-      if (proxied != null) {
-        debugPrint(
-          '[Cover] image proxy fallback succeeded ${drama.source}/${drama.id}',
-        );
-        return proxied;
+        return quick;
       }
       final lookupKey = '${drama.source}\u0000${drama.title}';
       late final Future<List<Drama>> lookup;
       lookup = _coverFallbackLookups[lookupKey] ??= _findCoverMatches(drama);
       List<Drama> candidates;
       try {
-        candidates = await lookup;
+        candidates = await lookup.timeout(const Duration(seconds: 4));
+      } on TimeoutException {
+        candidates = const [];
       } catch (_) {
         candidates = const [];
       }
       for (final candidate in candidates.take(4)) {
         try {
           final candidateKey = '${candidate.id}\u0000${candidate.cover}';
-          final asset = await _loadCover(candidate, candidateKey, force: true);
+          final asset = await _loadCover(
+            candidate,
+            candidateKey,
+            force: true,
+          ).timeout(const Duration(seconds: 4));
           if (asset.bytes case final bytes?) {
             _rememberMemoryCover(key, bytes);
           } else if (asset.path case final path?) {
@@ -1500,8 +1559,6 @@ class NativeRepository extends AppRepository {
         '[Cover] fallback lookup finished ${drama.source}/${drama.id}: '
         '${candidates.length} candidates',
       );
-      final publicCover = await _loadPublicCover(drama, key);
-      if (publicCover != null) return publicCover;
       // Keep a completed lookup briefly so several cards for the same title do
       // not all send the same catalog search at once. A fresh lookup is allowed
       // after a few minutes for transient network failures.
